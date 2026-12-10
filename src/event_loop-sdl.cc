@@ -32,6 +32,14 @@
 #include "src/freeserf.h"
 #include "src/video-sdl.h"
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+
+#include "src/audio.h"
+#include "src/game-manager.h"
+#include "src/savegame.h"
+#endif
+
 EventLoop &
 EventLoop::get_instance() {
   static EventLoopSDL event_loop;
@@ -93,6 +101,15 @@ bool
 EventLoopSDL::handle_sdl_event(const SDL_Event &event) {
   Graphics &gfx = Graphics::get_instance();
   unsigned int current_ticks = static_cast<unsigned int>(SDL_GetTicks());
+  float mouse_factor_x = zoom_factor * screen_factor_x;
+  float mouse_factor_y = zoom_factor * screen_factor_y;
+#ifdef __EMSCRIPTEN__
+  // SDL's renderer already maps web mouse events into its logical frame.
+  bool web_mouse = !SDL_GetHintBoolean(SDL_HINT_TOUCH_MOUSE_EVENTS, SDL_TRUE);
+  if (web_mouse) {
+    mouse_factor_x = mouse_factor_y = 1.f;
+  }
+#endif
 
   switch (event.type) {
     case SDL_MOUSEBUTTONUP: {
@@ -102,9 +119,9 @@ EventLoopSDL::handle_sdl_event(const SDL_Event &event) {
 
       if (event.button.button <= 3) {
         int x = static_cast<int>(static_cast<float>(event.button.x) *
-                                 zoom_factor * screen_factor_x);
+                                 mouse_factor_x);
         int y = static_cast<int>(static_cast<float>(event.button.y) *
-                                 zoom_factor * screen_factor_y);
+                                 mouse_factor_y);
         notify_click(x, y, (Event::Button)event.button.button);
 
         int bx = static_cast<int>(event.button.x);
@@ -135,21 +152,37 @@ EventLoopSDL::handle_sdl_event(const SDL_Event &event) {
             drag_button = button;
             drag_x = mx;
             drag_y = my;
+#ifdef __EMSCRIPTEN__
+            mouse_previous_x = mx;
+            mouse_previous_y = my;
+#endif
             break;
           }
 
           int x = static_cast<int>(static_cast<float>(drag_x) *
-                                   zoom_factor * screen_factor_x);
+                                   mouse_factor_x);
           int y = static_cast<int>(static_cast<float>(drag_y) *
-                                   zoom_factor * screen_factor_y);
+                                   mouse_factor_y);
           int dx = mx - drag_x;
           int dy = my - drag_y;
+#ifdef __EMSCRIPTEN__
+          // Browsers cannot warp the physical pointer. Use successive positions.
+          if (web_mouse) {
+            dx = mx - mouse_previous_x;
+            dy = my - mouse_previous_y;
+            mouse_previous_x = mx;
+            mouse_previous_y = my;
+          }
+#endif
           if ((dx == 0) && (dy == 0)) {
               break;
           }
 
           notify_drag(x, y, dx, dy, (Event::Button)drag_button);
 
+#ifdef __EMSCRIPTEN__
+          if (web_mouse) break;
+#endif
           SDL_WarpMouseInWindow(SDL_GetWindowFromID(event.motion.windowID),
                                 drag_x, drag_y);
 
@@ -425,6 +458,98 @@ EventLoopSDL::apply_zoom() {
     static_cast<unsigned int>(static_cast<float>(width) * zoom_factor),
     static_cast<unsigned int>(static_cast<float>(height) * zoom_factor));
 }
+
+#ifdef __EMSCRIPTEN__
+namespace {
+enum WebPointerAction {
+  WebTap,
+  WebSecondaryTap,
+  WebDoubleTap,
+  WebPanStart,
+  WebPan,
+};
+}  // namespace
+
+void
+EventLoopSDL::web_pointer(int action, double x, double y,
+                          double dx, double dy) {
+  if (!running) return;
+
+  unsigned int width = 0, height = 0;
+  Graphics::get_instance().get_resolution(&width, &height);
+  if (width == 0 || height == 0) return;
+
+  // The browser sends fractions of the displayed canvas. Convert to
+  // the game frame, which may be smaller than the canvas after zooming.
+  double frame_width = width * zoom_factor;
+  double frame_height = height * zoom_factor;
+  int px = static_cast<int>(x * frame_width);
+  int py = static_cast<int>(y * frame_height);
+  switch (action) {
+    case WebTap:
+      notify_click(px, py, Event::ButtonLeft);
+      break;
+    case WebSecondaryTap:
+      notify_click(px, py, Event::ButtonRight);
+      break;
+    case WebDoubleTap:
+      notify_dbl_click(px, py, Event::ButtonLeft);
+      break;
+    case WebPanStart:
+      touch_remainder_x = touch_remainder_y = 0;
+      break;
+    case WebPan: {
+      // Move the map with the finger and keep fractions between events.
+      touch_remainder_x -= dx * frame_width;
+      touch_remainder_y -= dy * frame_height;
+      int move_x = static_cast<int>(touch_remainder_x);
+      int move_y = static_cast<int>(touch_remainder_y);
+      touch_remainder_x -= move_x;
+      touch_remainder_y -= move_y;
+      if (move_x || move_y) {
+        notify_drag(px, py, move_x, move_y, Event::ButtonLeft);
+      }
+      break;
+    }
+  }
+}
+
+int
+EventLoopSDL::web_command(int key, int modifier) {
+  if (!running) return -1;
+  if (key == '[' || key == ']') {
+    zoom(key == '[' ? 0.2f : -0.2f);
+    return 0;
+  }
+
+  auto game = GameManager::get_instance().get_current_game();
+  if (key == 'z' && modifier == 1) {
+    return game && GameStore::get_instance().quick_save("quicksave",
+                                                         game.get());
+  }
+  if (!notify_key_pressed(key, modifier)) return -1;
+  if (key == 'p' && game) return game->is_paused();
+  if (key == 's') {
+    auto sound = Audio::get_instance().get_sound_player();
+    return sound ? sound->is_enabled() : -1;
+  }
+  return 0;
+}
+
+extern "C" {
+EMSCRIPTEN_KEEPALIVE void
+freeserf_web_pointer(int action, double x, double y, double dx, double dy) {
+  static_cast<EventLoopSDL &>(EventLoop::get_instance()).web_pointer(
+      action, x, y, dx, dy);
+}
+
+EMSCRIPTEN_KEEPALIVE int
+freeserf_web_command(int key, int modifier) {
+  return static_cast<EventLoopSDL &>(EventLoop::get_instance()).web_command(
+      key, modifier);
+}
+}
+#endif
 
 unsigned int
 EventLoopSDL::get_ticks() {

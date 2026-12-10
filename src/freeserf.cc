@@ -62,6 +62,11 @@ void main_loop_iteration() {
 
   // Run one iteration of the event loop
   g_event_loop->run_iteration();
+  static bool web_ready = false;
+  if (!web_ready) {
+    web_ready = true;
+    EM_ASM({ if (Module.onGameReady) Module.onGameReady(); });
+  }
 }
 #endif
 // ============================================================================
@@ -143,6 +148,12 @@ main(int argc, char *argv[]) {
 
   Log::Info["main"] << "Initialize graphics...";
 
+#ifdef __EMSCRIPTEN__
+  // The browser recognizes touch gestures and sends them separately.
+  if (EM_ASM_INT({ return !!Module.onGameReady; })) {
+    SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+  }
+#endif
   Graphics &gfx = Graphics::get_instance();
 
   /* TODO move to right place */

@@ -41,9 +41,28 @@ too). Without game data, the page shows an upload dialog instead of an error.
    python -m http.server 8000 --directory web
    ```
 2. Open **http://localhost:8000** in your browser.
-3. The game loads the data automatically and starts.
+3. Click **Choose files…** and select your private `SPAE.PA`. Once the file is ready, click **Start game**. If you already put data in the local `web/data/` folder, click **Start game** directly.
 
-### Controls
+### iPhone touch controls
+
+- Tap to select objects and use the original in-game toolbar. Double-tap for
+  the original double-click action, which is used by some road-building actions.
+- Drag one finger on the map to pan. Small finger movements during a tap are
+  ignored. Lifting after a drag doesn't select the tile under your finger.
+- Pinch out to zoom in, and pinch in to zoom out. Lift both fingers before
+  starting another gesture.
+- Hold for about half a second and release to perform the original right-click
+  action.
+- Rotate to landscape for a larger canvas and controls along the side. If
+  Safari cannot enter fullscreen, the game fills the available browser area.
+- The web controls adjust zoom, speed, pause, sound effects, and build-site
+  markers. **Menu** opens the original game menu. **Save** creates a quicksave,
+  which you can reopen under **Menu → Load**. Saves use the browser's storage
+  for this site address when IndexedDB is available.
+
+See [the Windows setup and iPhone playtest checklist](MOBILE-TESTING.md).
+
+### Desktop controls
 
 * `1`–`5`: Activate panel buttons
 * `b`: Show build options
