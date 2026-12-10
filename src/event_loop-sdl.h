@@ -56,6 +56,13 @@ class EventLoopSDL : public EventLoop {
   Uint64 next_step;
   bool running;
 
+#ifdef __EMSCRIPTEN__
+  int mouse_previous_x = 0;
+  int mouse_previous_y = 0;
+  double touch_remainder_x = 0;
+  double touch_remainder_y = 0;
+#endif
+
  public:
   EventLoopSDL();
 
@@ -64,6 +71,11 @@ class EventLoopSDL : public EventLoop {
   virtual void run_iteration();  // For the Emscripten main loop
   virtual void deferred_call(DeferredCall call, void *data);
   virtual unsigned int get_ticks();
+
+#ifdef __EMSCRIPTEN__
+  void web_pointer(int action, double x, double y, double dx, double dy);
+  int web_command(int key, int modifier);
+#endif
 
  protected:
   void zoom(float delta);

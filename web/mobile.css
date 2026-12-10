@@ -1,0 +1,141 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
+#gameStatus {
+    position: absolute;
+    z-index: 1;
+    bottom: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: 95%;
+    padding: 6px 12px;
+    border-radius: 4px;
+    background: #14181f;
+    color: #fff;
+    text-align: center;
+    pointer-events: none;
+}
+
+#gameControls[hidden] {
+    display: none;
+}
+
+.playing #canvas {
+    touch-action: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+
+.playing #canvas:focus {
+    outline: none;
+}
+
+#gameControls {
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+#gameControls button {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 4px 8px;
+    touch-action: manipulation;
+}
+
+#gameControls button:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: -3px;
+}
+
+/* Safari without element fullscreen uses this same layout via .expanded.
+   The native fullscreen target includes both the canvas and controls. */
+.playing main:is(.expanded, :fullscreen) {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    background: #14181f;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+             env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+.playing main:is(.expanded, :fullscreen) #gameContainer {
+    flex: 1 1 0;
+    min-height: 0;
+    max-width: none;
+    border-radius: 0;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+}
+
+.playing main:is(.expanded, :fullscreen) #canvas {
+    width: var(--fit-width, 100%);
+}
+
+.playing main:is(.expanded, :fullscreen) #gameControls {
+    margin: 0;
+    flex: none;
+    gap: 2px;
+}
+
+@media (pointer: coarse) {
+    .playing header,
+    .playing footer {
+        display: none;
+    }
+
+    .playing main {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100vh;
+        height: 100dvh;
+        overflow: hidden;
+        padding: env(safe-area-inset-top) env(safe-area-inset-right)
+                 env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+
+    .playing #gameContainer {
+        flex: 1 1 0;
+        min-height: 0;
+        max-width: none;
+        border-radius: 0;
+        overflow: hidden;
+        display: grid;
+        place-items: center;
+    }
+
+    .playing #canvas {
+        width: var(--fit-width, 100%);
+    }
+
+    .playing #gameControls {
+        margin: 0;
+        flex: none;
+        gap: 2px;
+    }
+}
+
+@media (pointer: coarse) and (orientation: landscape) {
+    .playing main {
+        flex-direction: row;
+        align-items: stretch;
+    }
+
+    .playing #gameControls {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(44px, 1fr));
+        align-content: center;
+        width: 116px;
+    }
+}
+
+@media (pointer: coarse) and (orientation: portrait) {
+    .playing #gameControls {
+        width: 100%;
+        padding: 2px;
+    }
+}
