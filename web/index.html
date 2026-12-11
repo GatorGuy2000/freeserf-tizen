@@ -284,12 +284,21 @@
                     <button type="button" data-save-action="load" data-requires-save>Load</button>
                     <button type="button" data-save-action="export" data-requires-save>Export</button>
                     <button type="button" data-save-action="delete" data-requires-save>Delete</button>
+                    <button type="button" id="editSaveName" data-requires-save>Rename selected</button>
                 </div>
+                <form id="renameSave" hidden>
+                    <label for="renameSaveName">Rename selected save</label>
+                    <input id="renameSaveName" type="text" maxlength="69" autocomplete="off">
+                    <div class="save-actions">
+                        <button type="submit">Rename</button>
+                        <button type="button" id="cancelSaveRename">Cancel rename</button>
+                    </div>
+                </form>
                 <label for="saveName">New save name</label>
-                <input id="saveName" type="text" maxlength="69" autocomplete="off">
+                <input id="saveName" type="text" maxlength="69" autocomplete="off"
+                       placeholder="Example: Mission 2 - Castle built">
                 <div class="save-actions">
                     <button type="button" data-save-action="create">Save current game</button>
-                    <button type="button" data-save-action="rename" data-requires-save>Rename selected</button>
                 </div>
                 <label for="saveImport">Import a FreeSerf save</label>
                 <input id="saveImport" type="file" accept=".save">

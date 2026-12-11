@@ -55,6 +55,10 @@ static bool g_game_running = true;
 static const char kWebSaveStage[] = "/tmp/freeserf-web.save";
 
 extern "C" {
+EMSCRIPTEN_KEEPALIVE void freeserf_web_reset_keyboard() {
+  SDL_ResetKeyboard();
+}
+
 EMSCRIPTEN_KEEPALIVE int freeserf_web_save() {
   if (!g_interface || !g_interface->can_save_current_game()) return 0;
   return GameStore::get_instance().save(kWebSaveStage,
@@ -184,6 +188,9 @@ main(int argc, char *argv[]) {
   // The browser recognizes touch gestures and sends them separately.
   if (EM_ASM_INT({ return !!Module.onGameReady; })) {
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+    // SDL cancels browser keyboard defaults. Keep all three of its
+    // listeners (keydown, keyup and keypress) on the game surface.
+    SDL_SetHint(SDL_HINT_EMSCRIPTEN_KEYBOARD_ELEMENT, "#canvas");
   }
 #endif
   Graphics &gfx = Graphics::get_instance();

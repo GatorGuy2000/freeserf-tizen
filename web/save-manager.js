@@ -104,6 +104,24 @@ function createSaveManager(instance, storage) {
     const details = document.getElementById('saveDetails');
     const status = document.getElementById('saveStatus');
     const fieldset = dialog.querySelector('fieldset');
+    const renameForm = document.getElementById('renameSave');
+    const renameName = document.getElementById('renameSaveName');
+    const editName = document.getElementById('editSaveName');
+    const visualViewport = window.visualViewport;
+    let renameSource;
+
+    function closeRename() {
+        renameForm.hidden = true;
+        renameSource = undefined;
+    }
+
+    function fitDialog() {
+        if (!dialog.open || !visualViewport?.height) return;
+        dialog.style.setProperty('--save-viewport-top', visualViewport.offsetTop + 'px');
+        dialog.style.setProperty('--save-viewport-height', visualViewport.height + 'px');
+    }
+    visualViewport?.addEventListener('resize', fitDialog);
+    visualViewport?.addEventListener('scroll', fitDialog);
 
     function refresh(selected) {
         const saves = storage.list();
@@ -113,7 +131,7 @@ function createSaveManager(instance, storage) {
         const current = saves.find(save => save.name === list.value);
         for (const button of dialog.querySelectorAll('[data-requires-save]')) {
             button.disabled = !current ||
-                (button.dataset.saveAction === 'rename' && /^autosave\.save$/i.test(current.name));
+                (button === editName && /^autosave\.save$/i.test(current.name));
         }
         details.textContent = current ? [
             /^autosave\.save$/i.test(current.name) ? 'Autosave' : 'Manual save',
@@ -170,13 +188,20 @@ function createSaveManager(instance, storage) {
             dialog.close();
         },
         async rename() {
-            const current = list.value;
-            if (saveFileName(name.value) === current) return;
-            const target = targetName(name.value, false);
-            const time = storage.list().find(save => save.name === current).time;
-            await storage.change([[target, storage.read(current), time], [current, null]]);
+            const current = renameSource;
+            const selected = storage.list().find(save => save.name === current);
+            if (!selected || /^autosave\.save$/i.test(current)) {
+                throw new Error('Select a manual save to rename.');
+            }
+            if (saveFileName(renameName.value) === current) {
+                closeRename();
+                return 'The name is unchanged.';
+            }
+            const target = targetName(renameName.value, false);
+            await storage.change([[target, storage.read(current), selected.time], [current, null]]);
+            closeRename();
             refresh(target);
-            return 'Save renamed.';
+            return 'Renamed to “' + target + '”.';
         },
         async delete() {
             if (!window.confirm('Delete “' + list.value + '”?')) return;
@@ -221,22 +246,46 @@ function createSaveManager(instance, storage) {
                 ? error.message : 'The save operation failed.';
         } finally {
             fieldset.disabled = false;
+            if (action === 'rename') {
+                (renameForm.hidden ? editName : renameName).focus({ preventScroll: true });
+            }
         }
     }
 
-    list.addEventListener('change', () => refresh(list.value));
+    editName.addEventListener('click', () => {
+        renameSource = list.value;
+        renameName.value = renameSource.replace(/\.save$/i, '');
+        renameForm.hidden = false;
+        renameName.focus();
+        renameName.select();
+    });
+    renameForm.addEventListener('submit', event => {
+        event.preventDefault();
+        run('rename');
+    });
+    document.getElementById('cancelSaveRename').addEventListener('click', () => {
+        closeRename();
+        editName.focus();
+    });
+    list.addEventListener('change', () => {
+        closeRename();
+        refresh(list.value);
+    });
     file.addEventListener('change', () => run('import'));
     dialog.addEventListener('click', event => {
         const action = event.target.closest('button')?.dataset.saveAction;
-        if (action) run(action);
+        if (action) {
+            closeRename();
+            run(action);
+        }
     });
     dialog.addEventListener('cancel', event => {
         if (fieldset.disabled) event.preventDefault();
     });
-    for (const type of ['keydown', 'keyup']) {
-        dialog.addEventListener(type, event => event.stopPropagation());
-    }
-    dialog.addEventListener('close', () => instance.canvas.focus({ preventScroll: true }));
+    dialog.addEventListener('close', () => {
+        closeRename();
+        if (!dialog.open) instance.canvas.focus({ preventScroll: true });
+    });
     return () => {
         if (dialog.open) return;
         status.textContent = storage.canWrite() ? '' :
@@ -244,5 +293,6 @@ function createSaveManager(instance, storage) {
         name.value = '';
         refresh(list.value);
         dialog.showModal();
+        fitDialog();
     };
 }
