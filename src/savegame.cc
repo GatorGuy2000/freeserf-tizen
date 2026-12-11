@@ -38,6 +38,10 @@
 #include "src/debug.h"
 #include "src/configfile.h"
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
+
 #ifdef _WIN32
 #include <Windows.h>
 #include <Knownfolders.h>
@@ -815,7 +819,13 @@ GameStore::save(const std::string &path, Game *game) {
 
   SaveWriterTextSection writer("game", 0);
   writer << *game;
-  return writer.save(file_path);
+  bool written = writer.save(file_path);
+#ifdef __EMSCRIPTEN__
+  if (file_path.compare(0, folder_path.size() + 1, folder_path + "/") == 0) {
+    EM_ASM({ if (Module.onEngineSave) Module.onEngineSave($0); }, written);
+  }
+#endif
+  return written;
 }
 
 bool
@@ -823,10 +833,10 @@ GameStore::read(std::istream *is, Game *game) {
   try {
     SaveReaderTextFile reader_text(is);
     reader_text >> *game;
+    IntegrityCheck::run(game, true);
   } catch (...) {
     return false;
   }
-  IntegrityCheck::run(game, true);
   return true;
 }
 

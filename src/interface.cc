@@ -22,6 +22,7 @@
 #include "src/interface.h"
 
 #include <algorithm>
+#include <cmath>
 #include <vector>
 #include <iostream>
 #include <fstream>
@@ -938,27 +939,40 @@ Interface::layout() {
     panel->set_size(panel_width, panel_height);
   }
 
+  layout_menus(panel_x, panel_y);
+
+  if (viewport != nullptr) {
+    viewport->resize_map(width, height, Graphics::get_instance().get_map_zoom());
+  }
+  set_redraw();
+}
+
+void
+Interface::layout_menus(int panel_x, int panel_y) {
+  auto place = [this](GuiObject *menu, int w, int h, int available_height) {
+    float scale = std::min(menu_scale, std::min(
+        static_cast<float>(width) / w,
+        static_cast<float>(available_height) / h));
+    if (scale <= 0.f) return;
+    menu->set_zoom(scale);
+    int scaled_width = std::lround(w * scale);
+    int scaled_height = std::lround(h * scale);
+    menu->move_to((width - scaled_width) / 2, std::min(
+        (height - scaled_height) / 2, available_height - scaled_height));
+  };
+
+  // Leave the wooden toolbar accessible while a popup is magnified.
+  int menu_height = panel && panel->is_displayed() ? panel_y : height;
   if (popup != nullptr) {
-    int popup_width = 144;
-    int popup_height = 160;
-    int popup_x = (width - popup_width) / 2;
-    int popup_y = (height - popup_height) / 2;
-    popup->move_to(popup_x, popup_y);
-    popup->set_size(popup_width, popup_height);
+    popup->set_size(144, 160);
+    place(popup, 144, 160, menu_height);
   }
-
   if (init_box != nullptr) {
-    int init_box_width = 360;
-    int init_box_height = 256;
-    int init_box_x = (width - init_box_width) / 2;
-    int init_box_y = (height - init_box_height) / 2;
-    init_box->move_to(init_box_x, init_box_y);
-    init_box->set_size(init_box_width, init_box_height);
+    init_box->set_size(360, 256);
+    place(init_box, 360, 256, height);
   }
-
   if (advanced_box != nullptr) {
-    advanced_box->move_to((width - AdvancedBox::kWidth) / 2,
-                          (height - AdvancedBox::kHeight) / 2);
+    place(advanced_box, AdvancedBox::kWidth, AdvancedBox::kHeight, menu_height);
   }
 
   if (notification_box != nullptr) {
@@ -970,12 +984,28 @@ Interface::layout() {
     notification_box->set_size(notification_box_width, notification_box_height);
   }
 
-  if (viewport != nullptr) {
-    viewport->resize_map(width, height, Graphics::get_instance().get_map_zoom());
-  }
-
   set_redraw();
 }
+
+#ifdef __EMSCRIPTEN__
+void
+Interface::set_menu_scale(float scale) {
+  menu_scale = scale;
+  int panel_x = 0, panel_y = height;
+  if (panel) panel->get_position(&panel_x, &panel_y);
+  layout_menus(panel_x, panel_y);
+}
+
+void
+Interface::prepare_for_web_load() {
+  if (advanced_box) close_advanced();
+  if (init_box) close_game_init();
+  close_popup();
+  close_message();
+  if (building_road.is_valid()) build_road_end();
+  return_arrow = false;
+}
+#endif
 
 /* Random ambient sounds: birds by the trees in view, waves louder with
    more water in view and a faint wind (Amiga play_ambient_sounds
@@ -1125,9 +1155,13 @@ Interface::autosave() {
 
   GameStore &store = GameStore::get_instance();
   std::string path = store.get_folder_path() + "/autosave.save";
+#ifdef __EMSCRIPTEN__
+  store.save(path, game.get());  // Browser storage reports the write result.
+#else
   if (store.save(path, game.get())) {
     Log::Info["interface"] << "Game saved to " << path;
   }
+#endif
 }
 
 /* Count the drawn frames and show the rate of the last second in the top

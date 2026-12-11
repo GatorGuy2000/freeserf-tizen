@@ -92,8 +92,12 @@ GameManager::load_game(const std::string &path) {
     return false;
   }
 
-  set_current_game(new_game);
-  new_game->pause();
-
+  activate_loaded_game(new_game);
   return true;
+}
+
+void
+GameManager::activate_loaded_game(PGame game) {
+  set_current_game(game);
+  game->pause();
 }

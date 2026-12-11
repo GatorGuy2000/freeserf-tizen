@@ -80,7 +80,9 @@ ConfigFile::save(const std::string &path) {
     return false;
   }
 
-  return write(&file);
+  if (!write(&file)) return false;
+  file.close();
+  return !file.fail();
 }
 
 std::string

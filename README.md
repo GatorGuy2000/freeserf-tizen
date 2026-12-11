@@ -57,9 +57,9 @@ too). Without game data, the page shows an upload dialog instead of an error.
 - Rotate to landscape for a larger canvas and controls along the side. If
   Safari cannot enter fullscreen, the game fills the available browser area.
 - The web controls adjust map zoom (0.8× to 3×), speed, pause, sound effects,
-  and build-site markers. **Reset zoom** returns to 1×. **Menu** opens the original game menu. **Save** creates a quicksave,
-  which you can reopen under **Menu → Load**. Saves use the browser's storage
-  for this site address when IndexedDB is available.
+  and build-site markers. **Reset zoom** returns to 1×. **Menu** opens the original game menu. **Save** opens the save manager for named saves, loading, importing,
+  and exporting. **Menus** independently adjusts the size of original menus
+  while respecting the space available. Set it to **100%** to reset.
 
 See [the Windows setup and iPhone playtest checklist](MOBILE-TESTING.md).
 

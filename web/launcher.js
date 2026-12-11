@@ -10,7 +10,9 @@
     const fileInput = document.getElementById('fileInput');
     let instance;
     let running = false;
-    let saveStorageReady = false;
+    let storage;
+    let openSaveManager;
+    let showGameStatus;
 
     function showReady() {
         upload.classList.remove('visible');
@@ -48,20 +50,36 @@
     async function prepareSaves() {
         const fs = instance.FS;
         // GameStore uses HOME/freeserf/saves with Emscripten's default HOME.
-        const path = '/home/web_user/freeserf/saves';
+        const path = saveDirectory;
         fs.mkdirTree(path);
         let mounted = false;
+        let writable = false;
         try {
-            fs.mount(fs.filesystems.IDBFS, { autoPersist: true }, path);
+            fs.mount(fs.filesystems.IDBFS, {}, path);
             mounted = true;
+            writable = true;
+            if (navigator.locks) {
+                writable = await new Promise((resolve, reject) => {
+                    navigator.locks.request('freeserf-save-files', { ifAvailable: true }, lock => {
+                        resolve(Boolean(lock));
+                        if (lock) return new Promise(release =>
+                            window.addEventListener('pagehide', () => {
+                                storage?.disableWrites();
+                                release();
+                            }, { once: true }));
+                    }).catch(reject);
+                });
+            }
             await new Promise((resolve, reject) => {
                 fs.syncfs(true, error => error ? reject(error) : resolve());
             });
-            saveStorageReady = true;
         } catch (error) {
+            writable = false;
             if (mounted) fs.unmount(path);
-            console.warn('Browser storage is unavailable. Saves are session-only.', error);
+            console.warn('Could not open browser save storage.', error);
         }
+        storage = createSaveStorage(fs, writable);
+        openSaveManager = createSaveManager(instance, storage);
     }
 
     start.addEventListener('click', () => {
@@ -122,9 +140,17 @@
                 print: message => console.log('[FreeSerf]', message),
                 printErr: message => console.error('[FreeSerf]', message),
                 onGameReady() {
-                    enableGameControls(instance, canvas, saveStorageReady);
+                    showGameStatus = enableGameControls(instance, canvas, openSaveManager);
                     running = true;
                     overlay.classList.add('hidden');
+                },
+                openSaveManager() { queueMicrotask(openSaveManager); },
+                onEngineSave(written) {
+                    if (!written) {
+                        showGameStatus?.('The game could not write its save file.');
+                        return;
+                    }
+                    storage.flush().catch(error => showGameStatus?.(error.message));
                 }
             }),
             fetchFiles('resources', ['settlers.ttf', 'button-advanced.png']),

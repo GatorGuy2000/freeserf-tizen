@@ -1,8 +1,8 @@
-# Test FreeSerf mobile v0.2.1
+# Test FreeSerf mobile v0.2.2
 
 ## Start the Windows server
 
-1. Open the repository on GitHub. Select **mobile-touch-v0.2.1** from the
+1. Open the repository on GitHub. Select **mobile-touch-v0.2.2** from the
    branch menu, then click **Code → Download ZIP**.
 2. Extract the ZIP. Open the extracted folder that contains `web`. Right-click
    an empty spot in that folder and choose **Open in Terminal**.
@@ -81,3 +81,54 @@ emcmake cmake -S . -B build-mobile -DCMAKE_BUILD_TYPE=Release \
 cmake --build build-mobile --target FreeSerf
 cp build-mobile/src/FreeSerf.{js,wasm} web/
 ```
+
+## Version 0.2.2 acceptance pass
+
+The owner passed all nine v0.2.1 checks on a physical iPhone in Safari on
+December 10, 2026. Repeat them on this branch with your own `SPAE.PA`.
+Use the same setup above and download branch **mobile-touch-v0.2.2**.
+
+- [ ] Repeat pan, precise tap, pinch, long press, road construction, building
+  construction, landscape layout, Expand, and supplemental controls. Verify
+  a tap alone cannot confirm demolition. Test the existing hold-and-release
+  action using a disposable building site.
+- [ ] Start one mission and create two saves with different names using
+  **Save**. Advance the game between them. Check dates and mission labels,
+  then load each and verify it restores the correct position in play.
+- [ ] Try to overwrite an existing save. Cancel first and verify its game is
+  intact. Repeat and confirm. Rename one save and try deleting it. Cancel
+  first, then confirm only when you are ready to remove the test save.
+- [ ] Enable autosave in the original Advanced options and play until it
+  writes. Check that **Autosave** appears next to your manual saves. Refresh,
+  then close and reopen the game at the same web address. Re-select your
+  private game data and verify the saves are still listed.
+- [ ] Export a save to Files or Downloads and import it under a new name. Try
+  importing a text file renamed to `.save`. Check that it shows an error and
+  leaves the current game and existing files intact.
+- [ ] Test **Menus** at 75%, 100%, 125%, 150%, and 175%. Open building,
+  inventory, statistics, and the main menu at each end of the range. Check
+  button alignment with touch and mouse. Use **100%** to reset, then refresh
+  after changing the setting to verify it is remembered.
+- [ ] Keep **Menus** at 175%, pinch the map, and rotate in both directions.
+  Confirm the map zoom still works, the UI stays in bounds, and the toolbar
+  remains usable. Repeat in iPad Safari and Fire Silk, in portrait and
+  landscape, and check keyboard and mouse on Windows Firefox and Chromium.
+
+### Save format and browser limits
+
+The save manager uses the existing FreeSerf text `.save` format. It lists
+existing text saves from the same browser address alongside new ones.
+Autosaves use the original `autosave.save` slot. Older binary saves continue
+to use the original game load menu. The browser manager validates text imports
+up to 16 MB and shows the mission number when the file records one.
+Compatibility still depends on the FreeSerf versions used on both devices.
+
+Browser saves belong to the site address, including protocol, host and port.
+Export before switching addresses or clearing browser data. On HTTP LAN setups,
+keep the game open in one tab at a time. Browsers offering Web Locks prevent a
+second tab of this version from writing the shared save directory. A browser
+that blocks IndexedDB cannot persist new saves.
+
+The tablet layout uses the available viewport and input capabilities. Silk
+installation and offline behavior vary by Fire OS version. This release is a
+browser build and has no Fire OS package or offline installation feature.
