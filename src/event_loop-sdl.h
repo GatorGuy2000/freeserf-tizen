@@ -39,8 +39,6 @@ class EventLoopSDL : public EventLoop {
   std::list<DeferredCall> deferred_calls;
   float zoom_factor;   // Zoom of the whole screen (panel and boxes)
   float zoom_level;    // Zoom of the map view, 1 = none
-  float screen_factor_x;
-  float screen_factor_y;
 
   /* Mouse state between events. */
   int drag_button;
@@ -57,6 +55,7 @@ class EventLoopSDL : public EventLoop {
   bool running;
 
 #ifdef __EMSCRIPTEN__
+  int web_zoom_level = 1;
   int mouse_previous_x = 0;
   int mouse_previous_y = 0;
   double touch_remainder_x = 0;
@@ -75,6 +74,8 @@ class EventLoopSDL : public EventLoop {
 #ifdef __EMSCRIPTEN__
   void web_pointer(int action, double x, double y, double dx, double dy);
   int web_command(int key, int modifier);
+  void web_zoom(int steps, double x, double y);
+  void web_resize(int width, int height);
 #endif
 
  protected:

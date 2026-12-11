@@ -22,6 +22,7 @@
 #include "src/viewport.h"
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <utility>
 #include <sstream>
@@ -266,14 +267,23 @@ Viewport::draw_down_tile_col(MapPos pos, int x_base, int y_base,
 
 void
 Viewport::layout() {
-  /* Keep the map position in the middle of the view when the size
-     changes (window resize, zoom). */
-  if (last_width != 0 && last_height != 0) {
-    move_by_pixels((last_width - width) / 2, (last_height - height) / 2);
-  }
-  last_width = width;
-  last_height = height;
   landscape_tiles.clear();
+}
+
+void
+Viewport::resize_map(int frame_width, int frame_height, float scale,
+                     double anchor_x, double anchor_y) {
+  // Round up so the scaled texture covers the right and bottom edges.
+  int new_width = static_cast<int>(std::ceil(frame_width / scale));
+  int new_height = static_cast<int>(std::ceil(frame_height / scale));
+  if (width && height) {
+    // Round both absolute positions so reversing a zoom step cancels it.
+    int dx = std::lround(width * anchor_x) - std::lround(new_width * anchor_x);
+    int dy = std::lround(height * anchor_y) - std::lround(new_height * anchor_y);
+    move_by_pixels(dx, dy);
+  }
+  set_zoom(scale);
+  set_size(new_width, new_height);
 }
 
 void
@@ -2609,8 +2619,6 @@ Viewport::Viewport(Interface *_interface, PMap _map)
 
   offset_x = 0;
   offset_y = 0;
-  last_width = 0;
-  last_height = 0;
   tile_use_counter = 0;
 
   last_tick = 0;

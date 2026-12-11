@@ -7,8 +7,8 @@ const { test } = require('node:test');
 const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, '../web/mobile-controls.js'), 'utf8');
-const { installTouchControls, pointerAction } = vm.runInNewContext(
-    source + '\n({ installTouchControls, pointerAction })'
+const { installTouchControls, pointerAction, gameRenderSize } = vm.runInNewContext(
+    source + '\n({ installTouchControls, pointerAction, gameRenderSize })'
 );
 
 function setup() {
@@ -87,7 +87,7 @@ test('pinch issues zoom steps and the remaining finger cannot pan or tap', () =>
     pointer('pointerup', 190, 95, 205, 2);
     pointer('pointermove', 170, 95, 230);
     pointer('pointerup', 170, 95, 250);
-    assert.deepEqual(zooms, [[1, 1], [-1, 2]]);
+    assert.deepEqual(zooms, [[1, 0.40625, 0.25], [-2, 0.35, 0.25]]);
     assert.deepEqual(clicks, []);
 });
 
@@ -104,4 +104,19 @@ test('cancellation and resize suppress pending gestures and use the new canvas r
     pointer('pointerdown', 120, 85, 200);
     pointer('pointerup', 120, 85, 220);
     assert.deepEqual(clicks, [[pointerAction.tap, 0.5, 0.5, 0, 0]]);
+});
+
+
+test('the mobile render size fits each stage aspect and keeps UI space', () => {
+    for (const [width, height] of [[680, 330], [390, 560], [710, 230], [1440, 890]]) {
+        const [frameWidth, frameHeight] = gameRenderSize(width, height);
+        assert.ok(frameWidth >= 400 && frameWidth <= 1200);
+        assert.ok(frameHeight >= 300 && frameHeight <= 1200);
+        assert.ok(Math.abs(frameWidth / frameHeight - width / height) < 0.02);
+    }
+    for (const [width, height] of [[1400, 200], [100, 900], [800, 2000]]) {
+        const [frameWidth, frameHeight] = gameRenderSize(width, height);
+        assert.ok(frameWidth >= 400 && frameWidth <= 1200);
+        assert.ok(frameHeight >= 300 && frameHeight <= 1200);
+    }
 });

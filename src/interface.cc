@@ -971,12 +971,7 @@ Interface::layout() {
   }
 
   if (viewport != nullptr) {
-    /* The map view is magnified further than the panel and the boxes. */
-    float map_zoom = Graphics::get_instance().get_map_zoom();
-    viewport->set_zoom(map_zoom);
-    viewport->set_size(
-      static_cast<int>(static_cast<float>(width) / map_zoom + 0.5f),
-      static_cast<int>(static_cast<float>(height) / map_zoom + 0.5f));
+    viewport->resize_map(width, height, Graphics::get_instance().get_map_zoom());
   }
 
   set_redraw();
@@ -1344,6 +1339,14 @@ Interface::handle_event(const Event *event) {
   switch (event->type) {
     case Event::TypeResize:
       set_size(event->dx, event->dy);
+      break;
+    case Event::TypeMapZoom:
+      if (viewport && width && height) {
+        viewport->resize_map(width, height,
+                             Graphics::get_instance().get_map_zoom(),
+                             static_cast<double>(event->x) / width,
+                             static_cast<double>(event->y) / height);
+      }
       break;
     case Event::TypeUpdate:
       update();

@@ -56,8 +56,6 @@ EventLoop::get_instance() {
 EventLoopSDL::EventLoopSDL()
   : zoom_factor(1.f)
   , zoom_level(1.f)
-  , screen_factor_x(1.f)
-  , screen_factor_y(1.f)
   , drag_button(0)
   , drag_x(0)
   , drag_y(0)
@@ -101,14 +99,8 @@ bool
 EventLoopSDL::handle_sdl_event(const SDL_Event &event) {
   Graphics &gfx = Graphics::get_instance();
   unsigned int current_ticks = static_cast<unsigned int>(SDL_GetTicks());
-  float mouse_factor_x = zoom_factor * screen_factor_x;
-  float mouse_factor_y = zoom_factor * screen_factor_y;
 #ifdef __EMSCRIPTEN__
-  // SDL's renderer already maps web mouse events into its logical frame.
-  bool web_mouse = !SDL_GetHintBoolean(SDL_HINT_TOUCH_MOUSE_EVENTS, SDL_TRUE);
-  if (web_mouse) {
-    mouse_factor_x = mouse_factor_y = 1.f;
-  }
+  const bool web_mouse = !SDL_GetHintBoolean(SDL_HINT_TOUCH_MOUSE_EVENTS, SDL_TRUE);
 #endif
 
   switch (event.type) {
@@ -118,10 +110,9 @@ EventLoopSDL::handle_sdl_event(const SDL_Event &event) {
       }
 
       if (event.button.button <= 3) {
-        int x = static_cast<int>(static_cast<float>(event.button.x) *
-                                 mouse_factor_x);
-        int y = static_cast<int>(static_cast<float>(event.button.y) *
-                                 mouse_factor_y);
+        // SDL has already converted window coordinates to the logical frame.
+        int x = event.button.x;
+        int y = event.button.y;
         notify_click(x, y, (Event::Button)event.button.button);
 
         int bx = static_cast<int>(event.button.x);
@@ -159,10 +150,6 @@ EventLoopSDL::handle_sdl_event(const SDL_Event &event) {
             break;
           }
 
-          int x = static_cast<int>(static_cast<float>(drag_x) *
-                                   mouse_factor_x);
-          int y = static_cast<int>(static_cast<float>(drag_y) *
-                                   mouse_factor_y);
           int dx = mx - drag_x;
           int dy = my - drag_y;
 #ifdef __EMSCRIPTEN__
@@ -178,13 +165,12 @@ EventLoopSDL::handle_sdl_event(const SDL_Event &event) {
               break;
           }
 
-          notify_drag(x, y, dx, dy, (Event::Button)drag_button);
+          notify_drag(drag_x, drag_y, dx, dy, (Event::Button)drag_button);
 
 #ifdef __EMSCRIPTEN__
           if (web_mouse) break;
 #endif
-          SDL_WarpMouseInWindow(SDL_GetWindowFromID(event.motion.windowID),
-                                drag_x, drag_y);
+          Video::get_instance().warp_mouse(drag_x, drag_y);
 
           break;
         }
@@ -287,10 +273,6 @@ EventLoopSDL::handle_sdl_event(const SDL_Event &event) {
       break;
     case SDL_WINDOWEVENT:
       if (SDL_WINDOWEVENT_SIZE_CHANGED == event.window.event) {
-        unsigned int width = event.window.data1;
-        unsigned int height = event.window.data2;
-        gfx.set_resolution(width, height, gfx.is_fullscreen());
-        gfx.get_screen_factor(&screen_factor_x, &screen_factor_y);
         apply_zoom();
       }
       break;
@@ -337,8 +319,6 @@ EventLoopSDL::run() {
   static const int kMaxCatchUpSteps = 5;
 
   Graphics &gfx = Graphics::get_instance();
-  gfx.get_screen_factor(&screen_factor_x, &screen_factor_y);
-
   next_step = SDL_GetTicks() + TICK_LENGTH;
   running = true;
   while (running) {
@@ -393,7 +373,6 @@ EventLoopSDL::run_iteration() {
   Graphics &gfx = Graphics::get_instance();
 
   if (next_step == 0) {
-    gfx.get_screen_factor(&screen_factor_x, &screen_factor_y);
     next_step = SDL_GetTicks() + TICK_LENGTH;
     running = true;
   }
@@ -432,6 +411,12 @@ EventLoopSDL::run_iteration() {
    0.2 (5 times), in steps of 0.2. */
 void
 EventLoopSDL::zoom(float delta) {
+#ifdef __EMSCRIPTEN__
+  if (!SDL_GetHintBoolean(SDL_HINT_TOUCH_MOUSE_EVENTS, SDL_TRUE)) {
+    web_zoom(static_cast<int>(std::lround(-delta / 0.2f)), 0.5, 0.5);
+    return;
+  }
+#endif
   float level = std::round((zoom_level + delta) * 10.f) / 10.f;
   if (level < 0.2f || level > 1.f) {
     return;
@@ -446,8 +431,19 @@ EventLoopSDL::zoom(float delta) {
 void
 EventLoopSDL::apply_zoom() {
   Graphics &gfx = Graphics::get_instance();
-  float screen_level = std::max(zoom_level, 0.5f);
-  gfx.set_zoom_factor(screen_level);
+#ifdef __EMSCRIPTEN__
+  if (!SDL_GetHintBoolean(SDL_HINT_TOUCH_MOUSE_EVENTS, SDL_TRUE)) {
+    // Only window size and device reset events rebuild the browser backbuffer.
+    unsigned int width = 0, height = 0;
+    gfx.get_resolution(&width, &height);
+    if (width && height) {
+      gfx.set_resolution(width, height, gfx.is_fullscreen());
+      notify_resize(width, height);
+    }
+    return;
+  }
+#endif
+  gfx.set_zoom_factor(std::max(zoom_level, 0.5f));
   zoom_factor = gfx.get_zoom_factor();
   gfx.set_map_zoom(zoom_factor / zoom_level);
 
@@ -479,10 +475,9 @@ EventLoopSDL::web_pointer(int action, double x, double y,
   Graphics::get_instance().get_resolution(&width, &height);
   if (width == 0 || height == 0) return;
 
-  // The browser sends fractions of the displayed canvas. Convert to
-  // the game frame, which may be smaller than the canvas after zooming.
-  double frame_width = width * zoom_factor;
-  double frame_height = height * zoom_factor;
+  // Browser zoom changes the map view only. Input stays in screen pixels.
+  double frame_width = width;
+  double frame_height = height;
   int px = static_cast<int>(x * frame_width);
   int py = static_cast<int>(y * frame_height);
   switch (action) {
@@ -514,14 +509,37 @@ EventLoopSDL::web_pointer(int action, double x, double y,
   }
 }
 
+void
+EventLoopSDL::web_zoom(int steps, double x, double y) {
+  if (!running) return;
+  static const float scales[] = {0.8f, 1.f, 1.25f, 1.5f, 2.f, 2.5f, 3.f};
+  const int last_level = sizeof(scales) / sizeof(scales[0]) - 1;
+  steps = std::max(-last_level, std::min(last_level, steps));
+  int next_level = steps == 0 ? 1 :
+      std::max(0, std::min(last_level, web_zoom_level + steps));
+  if (next_level == web_zoom_level) return;
+
+  Graphics &gfx = Graphics::get_instance();
+  unsigned int width = 0, height = 0;
+  gfx.get_resolution(&width, &height);
+  if (!width || !height) return;
+
+  web_zoom_level = next_level;
+  gfx.set_map_zoom(scales[web_zoom_level]);
+  notify_map_zoom(static_cast<int>(std::lround(x * width)),
+                  static_cast<int>(std::lround(y * height)));
+}
+
+void
+EventLoopSDL::web_resize(int width, int height) {
+  if (!running || width < 400 || height < 300 ||
+      width > 1200 || height > 1200) return;
+  static_cast<VideoSDL &>(Video::get_instance()).resize_window(width, height);
+}
+
 int
 EventLoopSDL::web_command(int key, int modifier) {
   if (!running) return -1;
-  if (key == '[' || key == ']') {
-    zoom(key == '[' ? 0.2f : -0.2f);
-    return 0;
-  }
-
   auto game = GameManager::get_instance().get_current_game();
   if (key == 'z' && modifier == 1) {
     return game && GameStore::get_instance().quick_save("quicksave",
@@ -541,6 +559,16 @@ EMSCRIPTEN_KEEPALIVE void
 freeserf_web_pointer(int action, double x, double y, double dx, double dy) {
   static_cast<EventLoopSDL &>(EventLoop::get_instance()).web_pointer(
       action, x, y, dx, dy);
+}
+
+EMSCRIPTEN_KEEPALIVE void
+freeserf_web_zoom(int steps, double x, double y) {
+  static_cast<EventLoopSDL &>(EventLoop::get_instance()).web_zoom(steps, x, y);
+}
+
+EMSCRIPTEN_KEEPALIVE void
+freeserf_web_resize(int width, int height) {
+  static_cast<EventLoopSDL &>(EventLoop::get_instance()).web_resize(width, height);
 }
 
 EMSCRIPTEN_KEEPALIVE int

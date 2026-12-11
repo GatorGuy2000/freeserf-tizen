@@ -126,6 +126,15 @@ EventLoop::notify_resize(unsigned int width, unsigned int height) {
 }
 
 bool
+EventLoop::notify_map_zoom(int x, int y) {
+  Event event = {};
+  event.type = Event::TypeMapZoom;
+  event.x = x;
+  event.y = y;
+  return notify_handlers(&event);
+}
+
+bool
 EventLoop::notify_update() {
   Event event;
   event.type = Event::TypeUpdate;

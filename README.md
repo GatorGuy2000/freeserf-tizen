@@ -49,14 +49,15 @@ too). Without game data, the page shows an upload dialog instead of an error.
   the original double-click action, which is used by some road-building actions.
 - Drag one finger on the map to pan. Small finger movements during a tap are
   ignored. Lifting after a drag doesn't select the tile under your finger.
-- Pinch out to zoom in, and pinch in to zoom out. Lift both fingers before
-  starting another gesture.
+- Pinch out to zoom in, and pinch in to zoom out. The map zooms around the
+  fingers' midpoint, while the original panel and menus keep their scale.
+  Lift both fingers before starting another gesture.
 - Hold for about half a second and release to perform the original right-click
   action.
 - Rotate to landscape for a larger canvas and controls along the side. If
   Safari cannot enter fullscreen, the game fills the available browser area.
-- The web controls adjust zoom, speed, pause, sound effects, and build-site
-  markers. **Menu** opens the original game menu. **Save** creates a quicksave,
+- The web controls adjust map zoom (0.8× to 3×), speed, pause, sound effects,
+  and build-site markers. **Reset zoom** returns to 1×. **Menu** opens the original game menu. **Save** creates a quicksave,
   which you can reopen under **Menu → Load**. Saves use the browser's storage
   for this site address when IndexedDB is available.
 
