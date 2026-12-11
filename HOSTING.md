@@ -68,21 +68,29 @@ artifact. Independent offline operation is planned for v0.5.
 ## v0.4 staging, promotion and rollback
 
 See [PWA.md](PWA.md) for installation, storage migration and device checks.
-Stage the allowlisted v0.4 package at a separate HTTPS origin under the same
-`/freeserf-tizen/` subdirectory. To reproduce it on a local test server,
-run the following commands at the repository root. On Windows, use `py`
-in place of `python3`.
+The public staging build is hosted at
+[Serf City Mobile v0.4 Staging](https://serf-city-mobile-v04-staging.bestearth130.chatgpt.site/).
+The prior Cloud preview required a ChatGPT session. GitHub rejected staging
+repository creation with the connected credentials. This public Site has
+its own HTTPS hostname and accepts visitors without sign-in.
+
+The browser isolates staging's IndexedDB saves, menu-scale settings and
+Web Locks from production by origin. A second repository on the same
+`gatorguy2000.github.io` hostname would share that storage origin. Export a
+save from production and explicitly import a copy to test it on staging.
+The stage's manifest and Apple Home Screen name identify the app as a test.
+
+To reproduce the staging package on a local test server, run the following
+commands at the repository root. On Windows, use `py` in place of `python3`.
 
 ```sh
-python3 scripts/package-pages.py staging/freeserf-tizen
+python3 scripts/package-pages.py --staging staging/freeserf-tizen
 python3 -m http.server 8080 --bind 0.0.0.0 --directory staging
 ```
 
 Open `http://localhost:8080/freeserf-tizen/` for browser testing. For the
-physical installation checklist, serve the packaged files at a trusted
-HTTPS staging URL that opens in both Safari and the home-screen app.
-A sign-in gate can prevent the installed app from reopening the stage
-if Safari and the installed app use separate storage.
+physical installation checklist, use the public staging URL. Use the
+packager without `--staging` when preparing an approved production release.
 
 After physical checks and explicit owner approval, package the approved
 commit and update the root of `gh-pages` with a normal commit. Verify the

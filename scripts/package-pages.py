@@ -3,6 +3,7 @@
 """Package a committed FreeSerf browser build for static HTTPS hosting."""
 
 import argparse
+import json
 from pathlib import Path
 import subprocess
 
@@ -46,6 +47,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="A new directory for the Pages artifact")
     parser.add_argument("--revision", default="HEAD")
+    parser.add_argument("--staging", action="store_true",
+                        help="Label a package for deployment on a separate staging origin")
     args = parser.parse_args()
     commit = git("rev-parse", "--verify", "--end-of-options", args.revision + "^{commit}").decode().strip()
     args.output.mkdir(parents=True)
@@ -59,6 +62,18 @@ def main():
                      '· <a href="COPYING">GPL-3.0 license</a>')
             data = data.replace(b"<body>", b"<body data-hosted>", 1)
             data = data.replace(marker, links.encode("utf-8"))
+            if args.staging:
+                data = data.replace(b"<title>Serf City Mobile</title>",
+                                    b"<title>Serf City Mobile v0.4 Staging</title>")
+                data = data.replace(b'name="apple-mobile-web-app-title" content="Serf City"',
+                                    b'name="apple-mobile-web-app-title" content="Serf City Test"')
+                data = data.replace("FreeSerf · v0.4".encode(),
+                                    "FreeSerf · v0.4 · Staging".encode())
+        elif name == "manifest.webmanifest" and args.staging:
+            manifest = json.loads(data)
+            manifest["name"] = "Serf City Mobile v0.4 Staging"
+            manifest["short_name"] = "Serf City Test"
+            data = (json.dumps(manifest, indent=2) + "\n").encode()
         target = args.output / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)

@@ -2,9 +2,11 @@
 
 ## Install and play
 
-Open the staged HTTPS app in Safari on iPhone or iPad. Tap **Share** →
-**Add to Home Screen**. Turn on **Open as Web App** if the option appears,
-then tap **Add**. Launch using the castle icon. In standalone mode the app
+Open [Serf City Mobile v0.4 Staging](https://serf-city-mobile-v04-staging.bestearth130.chatgpt.site/)
+directly in Safari on iPhone or iPad. It is public and requires no sign-in.
+Tap **Share** → **Add to Home Screen**. Turn on **Open as Web App** if the
+option appears, then tap **Add**. Launch **Serf City Test** using the castle
+icon. In standalone mode the app
 uses the available viewport and safe-area insets without Safari's navigation
 bars. **Expand** is available where the platform exposes element fullscreen;
 the standalone layout already fills the available window.
@@ -28,7 +30,9 @@ The app still uses the same FreeSerf save format and IndexedDB storage.
 Browser and installed contexts can expose different storage containers,
 even at the same URL. An installed app can also be scoped to a different
 profile. Physical sharing behavior is pending on the owner's iPhone and iPad.
-The staged origin is separate from production in every browser.
+The test app uses a different HTTPS hostname from production. Its saves
+and menu settings are separate. The test app starts with its own save list;
+use export and import to try a copy of a production save.
 
 Export a named checkpoint from **Save** in the original context. Open the
 installed app and check its save list. If the checkpoint is missing, import
