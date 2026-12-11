@@ -154,6 +154,8 @@ function enableGameControls(instance, canvas, openSaveManager) {
     };
     const zoomSteps = { zoomIn: 1, zoomOut: -1, zoomReset: 0 };
     const coarsePointer = matchMedia('(pointer: coarse)');
+    const fitsViewport = () => coarsePointer.matches ||
+        document.body.classList.contains('standalone');
     let statusTimer;
     let resizeTimer;
 
@@ -185,7 +187,7 @@ function enableGameControls(instance, canvas, openSaveManager) {
     function resizeStage() {
         fitCanvas();
         clearTimeout(resizeTimer);
-        if (coarsePointer.matches && stage.clientWidth && stage.clientHeight) {
+        if (fitsViewport() && stage.clientWidth && stage.clientHeight) {
             const [width, height] = gameRenderSize(stage.clientWidth, stage.clientHeight);
             // Let Safari finish animating its toolbar or rotating before
             // reallocating SDL textures. Continue fitting the old canvas meanwhile.
@@ -207,6 +209,13 @@ function enableGameControls(instance, canvas, openSaveManager) {
     window.visualViewport?.addEventListener('resize', updateVisualViewport);
     coarsePointer.addEventListener('change', resizeStage);
     window.addEventListener('blur', resetTouch);
+    document.addEventListener('visibilitychange', () => {
+        resetTouch();
+        if (!document.hidden) {
+            updateVisualViewport();
+            resizeStage();
+        }
+    });
 
     function syncFullscreenButton() {
         const expanded = document.fullscreenElement === main ||
@@ -226,8 +235,8 @@ function enableGameControls(instance, canvas, openSaveManager) {
             try {
                 await main.requestFullscreen();
             } catch {
-                if (coarsePointer.matches) {
-                    showStatus('Game fits the Safari window.');
+                if (fitsViewport()) {
+                    showStatus('Game fills the available window.');
                 } else {
                     main.classList.add('expanded');
                 }
@@ -236,7 +245,7 @@ function enableGameControls(instance, canvas, openSaveManager) {
         syncFullscreenButton();
     }
 
-    if (!main.requestFullscreen && coarsePointer.matches) {
+    if (!main.requestFullscreen && fitsViewport()) {
         fullscreen.hidden = true;
     }
     document.addEventListener('fullscreenchange', syncFullscreenButton);

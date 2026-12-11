@@ -64,3 +64,19 @@ artifact when repository Actions are enabled. The dedicated Pages branch is
 the deployment source. Never copy the entire `web` tree to it, or put
 `SPAE.PA`, other original data, private saves or derived game artwork in the
 artifact. Independent offline operation and installation are later phases.
+
+## v0.4 staging, promotion and rollback
+
+See [PWA.md](PWA.md) for installation, storage migration and device checks.
+Stage the allowlisted v0.4 package at a separate HTTPS origin under the same
+`/freeserf-tizen/` subdirectory. To reproduce it on a local test server,
+package to a new directory named `staging/freeserf-tizen`, serve `staging`,
+and open `/freeserf-tizen/`. Local browser testing does not establish
+physical iOS installability. Use a trusted HTTPS stage for that check.
+
+After physical checks and explicit owner approval, package the approved
+commit and update the root of `gh-pages` with a normal commit. Verify the
+production manifest, icons, Wasm, source ZIP and revision under HTTPS.
+To roll back, revert the promotion commit on `gh-pages` and wait for
+Pages to deploy. Verify that `source-revision.txt` returns the accepted
+v0.3 source revision. Keep the production origin and browser storage intact.

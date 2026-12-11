@@ -9,12 +9,14 @@ import subprocess
 ROOT = Path(__file__).resolve().parent.parent
 WEB_FILES = (
     "index.html", "FreeSerf.js", "FreeSerf.wasm", "launcher.js",
-    "mobile-controls.js", "mobile.css", "save-manager.js",
+    "mobile-controls.js", "mobile.css", "save-manager.js", "pwa.js",
+    "manifest.webmanifest", "icons/apple-touch.png", "icons/favicon.png",
+    "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png",
 )
 SOURCE_FILES = (
     "COPYING", "CMakeLists.txt", "build-wasm.ps1", "README.md",
     "HOSTING.md", "RELEASE-ACCEPTANCE.md", "MOBILE-TESTING.md",
-    "scripts/package-pages.py",
+    "scripts/package-pages.py", "scripts/draw-pwa-icons.py", "PWA.md",
 )
 SOURCE_SUFFIXES = {
     "src": {".cc", ".h", ".in", ".txt"},
@@ -57,7 +59,9 @@ def main():
                      '· <a href="COPYING">GPL-3.0 license</a>')
             data = data.replace(b"<body>", b"<body data-hosted>", 1)
             data = data.replace(marker, links.encode("utf-8"))
-        (args.output / name).write_bytes(data)
+        target = args.output / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
     (args.output / "COPYING").write_bytes(git("show", f"{commit}:COPYING"))
     (args.output / "source-revision.txt").write_text(commit + "\n", encoding="utf-8")
     (args.output / "source.zip").write_bytes(git(
