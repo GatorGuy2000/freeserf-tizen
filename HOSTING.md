@@ -63,16 +63,26 @@ The Pages package check on the development branch verifies and uploads the
 artifact when repository Actions are enabled. The dedicated Pages branch is
 the deployment source. Never copy the entire `web` tree to it, or put
 `SPAE.PA`, other original data, private saves or derived game artwork in the
-artifact. Independent offline operation and installation are later phases.
+artifact. Independent offline operation is planned for v0.5.
 
 ## v0.4 staging, promotion and rollback
 
 See [PWA.md](PWA.md) for installation, storage migration and device checks.
 Stage the allowlisted v0.4 package at a separate HTTPS origin under the same
 `/freeserf-tizen/` subdirectory. To reproduce it on a local test server,
-package to a new directory named `staging/freeserf-tizen`, serve `staging`,
-and open `/freeserf-tizen/`. Local browser testing does not establish
-physical iOS installability. Use a trusted HTTPS stage for that check.
+run the following commands at the repository root. On Windows, use `py`
+in place of `python3`.
+
+```sh
+python3 scripts/package-pages.py staging/freeserf-tizen
+python3 -m http.server 8080 --bind 0.0.0.0 --directory staging
+```
+
+Open `http://localhost:8080/freeserf-tizen/` for browser testing. For the
+physical installation checklist, serve the packaged files at a trusted
+HTTPS staging URL that opens in both Safari and the home-screen app.
+A sign-in gate can prevent the installed app from reopening the stage
+if Safari and the installed app use separate storage.
 
 After physical checks and explicit owner approval, package the approved
 commit and update the root of `gh-pages` with a normal commit. Verify the

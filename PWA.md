@@ -64,6 +64,26 @@ operations retain their existing behavior.
 No install prompt event is needed for Safari. The optional help is available
 before play over HTTPS, and hidden in standalone mode and during gameplay.
 
+## Automated verification
+
+Run `node --test tests/web-*.test.cjs` for manifest, icon, gesture, layout
+and save-manager checks. Use the project CMake test configuration and
+`ctest --test-dir <build-directory> --output-on-failure` for native tests.
+
+After packaging as described in [HOSTING.md](HOSTING.md), run the optional
+Playwright integration tests from the repository root:
+
+```sh
+python3 tests/test_save_browser.py --browser chromium --web-root staging --subpath freeserf-tizen/
+python3 tests/test_save_browser.py --browser webkit --web-root staging --subpath freeserf-tizen/ --standalone
+```
+
+The browser harness starts the rebuilt SDL/Wasm engine with synthetic
+data and exercises saves, keyboard input, resize, scale selection,
+map zoom and visibility transitions. The standalone flag simulates iOS
+display-mode detection on desktop. Use the physical checklist to verify
+installation, OS suspension, actual safe areas and private-data gameplay.
+
 ## Physical acceptance checklist
 
 - [ ] Launch the staged URL in normal Safari, see v0.4, and import private data.
