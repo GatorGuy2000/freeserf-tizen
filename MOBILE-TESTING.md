@@ -39,8 +39,9 @@ py -m http.server 8080 --bind 0.0.0.0
 
 - [ ] Open **Save**, tap **New save name**, and type `Mission 2 - Castle (A7)`
   with the on-screen keyboard. Edit it using Backspace, cursor movement, and
-  selection. Try copy, cut, paste, and AutoFill. The game should remain still
-  while you enter a name. Close the manager and check that game input works.
+  selection. Try copy, cut, paste, and AutoFill. Typing should leave the map
+  position, zoom, and game speed alone. Close the manager and check that game
+  input works.
 - [ ] With a physical keyboard, also check Delete, arrows, and Tab and
   Shift+Tab. Reopen the save manager after canceling, after a bad filename,
   and after a rejected overwrite. You should still be able to type.
