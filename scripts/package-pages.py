@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Package a committed FreeSerf browser build for static HTTPS hosting."""
+
+import argparse
+from pathlib import Path
+import subprocess
+
+ROOT = Path(__file__).resolve().parent.parent
+WEB_FILES = (
+    "index.html", "FreeSerf.js", "FreeSerf.wasm", "launcher.js",
+    "mobile-controls.js", "mobile.css", "save-manager.js",
+)
+SOURCE_FILES = (
+    "COPYING", "CMakeLists.txt", "build-wasm.ps1", "README.md",
+    "HOSTING.md", "RELEASE-ACCEPTANCE.md", "MOBILE-TESTING.md",
+    "scripts/package-pages.py",
+)
+SOURCE_SUFFIXES = {
+    "src": {".cc", ".h", ".in", ".txt"},
+    "cmake": {".cmake", ".in", ".txt", ".json"},
+    "po": {".po", ".pot", ".md"},
+}
+
+
+def git(*args):
+    return subprocess.check_output(("git", *args), cwd=ROOT)
+
+
+def source_paths(commit):
+    paths = [*SOURCE_FILES]
+    paths.extend("web/" + name for name in WEB_FILES if name not in ("FreeSerf.js", "FreeSerf.wasm"))
+    for raw in git("ls-tree", "-r", "-z", commit, "--", *SOURCE_SUFFIXES).split(b"\0"):
+        if not raw:
+            continue
+        metadata, filename = raw.split(b"\t", 1)
+        path = Path(filename.decode("utf-8"))
+        if metadata.startswith((b"100644 blob ", b"100755 blob ")) and path.suffix in SOURCE_SUFFIXES[path.parts[0]]:
+            paths.append(path.as_posix())
+    return paths
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path, help="A new directory for the Pages artifact")
+    parser.add_argument("--revision", default="HEAD")
+    args = parser.parse_args()
+    commit = git("rev-parse", "--verify", "--end-of-options", args.revision + "^{commit}").decode().strip()
+    args.output.mkdir(parents=True)
+    for name in WEB_FILES:
+        data = git("show", f"{commit}:web/{name}")
+        if name == "index.html":
+            marker = b"<!-- Hosting links -->"
+            if b"<body>" not in data or data.count(marker) != 1:
+                raise ValueError("The hosted page needs its body and source-link markers.")
+            links = ('· <a href="source.zip">Source code</a> '
+                     '· <a href="COPYING">GPL-3.0 license</a>')
+            data = data.replace(b"<body>", b"<body data-hosted>", 1)
+            data = data.replace(marker, links.encode("utf-8"))
+        (args.output / name).write_bytes(data)
+    (args.output / "COPYING").write_bytes(git("show", f"{commit}:COPYING"))
+    (args.output / "source-revision.txt").write_text(commit + "\n", encoding="utf-8")
+    (args.output / "source.zip").write_bytes(git(
+        "archive", "--format=zip", "--prefix=freeserf-source/",
+        commit, "--", *source_paths(commit),
+    ))
+    (args.output / ".nojekyll").touch()
+
+
+if __name__ == "__main__":
+    main()

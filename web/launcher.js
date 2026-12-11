@@ -133,6 +133,7 @@
     });
 
     try {
+        const hosted = document.body.hasAttribute('data-hosted');
         const [runtime, resources, data] = await Promise.all([
             FreeSerf({
                 canvas,
@@ -153,8 +154,8 @@
                     storage.flush().catch(error => showGameStatus?.(error.message));
                 }
             }),
-            fetchFiles('resources', ['settlers.ttf', 'button-advanced.png']),
-            fetchFiles('data', ['SPAE.PA', 'SPAD.PA', 'SPAF.PA', 'SPAU.PA'])
+            hosted ? [] : fetchFiles('resources', ['settlers.ttf', 'button-advanced.png']),
+            hosted ? [] : fetchFiles('data', ['SPAE.PA', 'SPAD.PA', 'SPAF.PA', 'SPAU.PA'])
         ]);
         instance = runtime;
         instance.FS.mkdir('/data');

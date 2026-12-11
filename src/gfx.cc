@@ -622,7 +622,7 @@ Frame::draw_frame(int dx, int dy, int sx, int sy, Frame *src, int w, int h) {
   video->draw_frame(dx, dy, video_frame, sx, sy, src->video_frame, w, h);
 }
 
-void
+bool
 Frame::draw_resource_image(int x, int y, const std::string &name) {
   /* Cached apart from the sprites of the game data (bit 63). */
   uint64_t id = (static_cast<uint64_t>(1) << 63) |
@@ -631,13 +631,13 @@ Frame::draw_resource_image(int x, int y, const std::string &name) {
   if (image == nullptr) {
     PSpriteFile sprite = std::make_shared<SpriteFile>();
     if (!sprite->load_resource(name)) {
-      Log::Warn["graphics"] << "Failed to load resource image " << name;
-      return;
+      return false;
     }
     image = new Image(video, sprite);
     Image::cache_image(id, image);
   }
   video->draw_image(image->get_video_image(), x, y, 0, video_frame);
+  return true;
 }
 
 void

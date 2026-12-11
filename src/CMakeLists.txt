@@ -254,11 +254,11 @@ install(TARGETS FreeSerf DESTINATION ".")
 # bundle resources on macOS).
 file(GLOB RESOURCE_FILES "${PROJECT_SOURCE_DIR}/resources/*.png"
                          "${PROJECT_SOURCE_DIR}/resources/*.ttf")
-if(APPLE)
+if(APPLE AND RESOURCE_FILES)
   target_sources(FreeSerf PRIVATE ${RESOURCE_FILES})
   set_source_files_properties(${RESOURCE_FILES} PROPERTIES
                               MACOSX_PACKAGE_LOCATION Resources/resources)
-else()
+elseif(RESOURCE_FILES)
   add_custom_command(TARGET FreeSerf POST_BUILD
                      COMMAND ${CMAKE_COMMAND} -E make_directory
                              "$<TARGET_FILE_DIR:FreeSerf>/resources"

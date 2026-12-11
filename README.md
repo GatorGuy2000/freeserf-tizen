@@ -194,12 +194,10 @@ The pointer device (mouse) works directly on the game canvas via SDL2.
 
 ## 🌐 GitHub Pages
 
-The game is hosted on GitHub Pages (see the repository settings). The
-`web/` folder is deployed automatically by the
-[`pages.yml`](.github/workflows/pages.yml) workflow on every push to `master`.
-The pre-built `FreeSerf.js`/`FreeSerf.wasm` are committed so the site works
-without a build step. Since the game data is copyrighted, the hosted version
-relies on the in-browser upload dialog.
+The public build uses a dedicated GitHub Pages deployment branch with an
+explicit list of publishable files. It also serves the matching source ZIP
+and GPL-3.0 license. See [hosting and save transfer](HOSTING.md) and the
+[v0.2.3 physical acceptance record](RELEASE-ACCEPTANCE.md).
 
 ---
 

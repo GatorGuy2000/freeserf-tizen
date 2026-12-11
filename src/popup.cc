@@ -1985,7 +1985,10 @@ PopupBox::draw_options_box() {
   draw_green_string(11, 94, C_("messages", value));
 
   /* Advanced options (not in the original game) */
-  frame->draw_resource_image(8 * 0 + 8, 128 + 9, "button-advanced.png");
+  if (!frame->draw_resource_image(8, 137, "button-advanced.png")) {
+    frame->draw_rect(8, 136, 56, 15, Color::green);
+    frame->draw_string(20, 140, "MORE", Color::green);
+  }
   draw_popup_icon(14, 128, 60); /* exit */
 }
 
