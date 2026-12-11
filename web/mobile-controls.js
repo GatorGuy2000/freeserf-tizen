@@ -32,11 +32,12 @@ function installTouchControls(canvas, sendPointer, zoom) {
     function update(event, point) {
         contacts.set(event.pointerId, point);
         if (gesture.kind === 'pinch') {
-            const span = distance(...contacts.values());
+            const [first, second] = contacts.values();
+            const span = distance(first, second);
             if (span < 12) return;
             const steps = Math.trunc(Math.log(span / gesture.span) / pinchStep);
             if (steps) {
-                zoom(Math.sign(steps), Math.min(4, Math.abs(steps)));
+                zoom(steps, (first.x + second.x) / 2, (first.y + second.y) / 2);
                 gesture.span *= Math.exp(steps * pinchStep);
             }
         } else if (gesture.kind === 'tap' || gesture.kind === 'pan') {
@@ -120,6 +121,12 @@ function installTouchControls(canvas, sendPointer, zoom) {
     };
 }
 
+function gameRenderSize(width, height) {
+    const aspect = Math.max(1 / 3, Math.min(4, width / height));
+    const frameWidth = Math.min(1200, 1200 * aspect, Math.max(400, width, 300 * aspect));
+    return [Math.round(frameWidth), Math.round(frameWidth / aspect)];
+}
+
 function enableGameControls(instance, canvas, saveStorageReady) {
     const main = document.querySelector('main');
     const stage = document.getElementById('gameContainer');
@@ -127,10 +134,13 @@ function enableGameControls(instance, canvas, saveStorageReady) {
     const fullscreen = document.getElementById('fullscreenButton');
     const status = document.getElementById('gameStatus');
     const commands = {
-        zoomIn: [']'], zoomOut: ['['], pause: ['p'], slower: ['-'], faster: ['+'],
+        pause: ['p'], slower: ['-'], faster: ['+'],
         menu: ['n', 1], sound: ['s'], save: ['z', 1], builds: ['b']
     };
+    const zoomSteps = { zoomIn: 1, zoomOut: -1, zoomReset: 0 };
+    const coarsePointer = matchMedia('(pointer: coarse)');
     let statusTimer;
+    let resizeTimer;
 
     function command(key, modifier = 0) {
         return instance._freeserf_web_command(key.charCodeAt(0), modifier);
@@ -143,12 +153,8 @@ function enableGameControls(instance, canvas, saveStorageReady) {
         statusTimer = setTimeout(() => { status.hidden = true; }, 4000);
     }
 
-    function zoom(direction, steps) {
-        const key = direction > 0 ? ']' : '[';
-        for (let i = 0; i < steps; i++) command(key);
-    }
-
-    const resetTouch = installTouchControls(canvas, instance._freeserf_web_pointer, zoom);
+    const resetTouch = installTouchControls(
+        canvas, instance._freeserf_web_pointer, instance._freeserf_web_zoom);
 
     function fitCanvas() {
         if (!canvas.width || !canvas.height) return;
@@ -158,11 +164,30 @@ function enableGameControls(instance, canvas, saveStorageReady) {
         resetTouch();
     }
 
-    new ResizeObserver(fitCanvas).observe(stage);
+    function resizeStage() {
+        fitCanvas();
+        clearTimeout(resizeTimer);
+        if (coarsePointer.matches && stage.clientWidth && stage.clientHeight) {
+            const [width, height] = gameRenderSize(stage.clientWidth, stage.clientHeight);
+            // Let Safari finish animating its toolbar or rotating before
+            // reallocating SDL textures. Continue fitting the old canvas meanwhile.
+            resizeTimer = setTimeout(() => instance._freeserf_web_resize(width, height), 100);
+        }
+    }
+
+    function updateVisualViewport() {
+        if (window.visualViewport?.height) {
+            main.style.setProperty('--viewport-height', window.visualViewport.height + 'px');
+        }
+        resetTouch();
+    }
+
+    new ResizeObserver(resizeStage).observe(stage);
     new MutationObserver(fitCanvas).observe(canvas, {
         attributes: true, attributeFilter: ['width', 'height']
     });
-    window.visualViewport?.addEventListener('resize', resetTouch);
+    window.visualViewport?.addEventListener('resize', updateVisualViewport);
+    coarsePointer.addEventListener('change', resizeStage);
     window.addEventListener('blur', resetTouch);
 
     function syncFullscreenButton() {
@@ -183,7 +208,7 @@ function enableGameControls(instance, canvas, saveStorageReady) {
             try {
                 await main.requestFullscreen();
             } catch {
-                if (matchMedia('(pointer: coarse)').matches) {
+                if (coarsePointer.matches) {
                     showStatus('Game fits the Safari window.');
                 } else {
                     main.classList.add('expanded');
@@ -193,7 +218,7 @@ function enableGameControls(instance, canvas, saveStorageReady) {
         syncFullscreenButton();
     }
 
-    if (!main.requestFullscreen && matchMedia('(pointer: coarse)').matches) {
+    if (!main.requestFullscreen && coarsePointer.matches) {
         fullscreen.hidden = true;
     }
     document.addEventListener('fullscreenchange', syncFullscreenButton);
@@ -223,6 +248,10 @@ function enableGameControls(instance, canvas, saveStorageReady) {
                 return;
             }
             const action = button.dataset.command;
+            if (Object.hasOwn(zoomSteps, action)) {
+                instance._freeserf_web_zoom(zoomSteps[action], 0.5, 0.5);
+                return;
+            }
             const result = command(...commands[action]);
             if (action === 'save') {
                 if (!result || result < 0) {
@@ -247,5 +276,6 @@ function enableGameControls(instance, canvas, saveStorageReady) {
 
     document.body.classList.add('playing');
     controls.hidden = false;
-    fitCanvas();
+    updateVisualViewport();
+    resizeStage();
 }

@@ -33,6 +33,7 @@ class Event {
     TypeDrag,
     TypeKeyPressed,
     TypeResize,
+    TypeMapZoom,
     TypeUpdate,
     TypeDraw,
     /* The pictures kept by the GUI objects were lost. */
@@ -122,6 +123,7 @@ class EventLoop {
   bool notify_drag(int x, int y, int dx, int dy, Event::Button button);
   bool notify_key_pressed(unsigned char key, unsigned char morifier);
   bool notify_resize(unsigned int width, unsigned int height);
+  bool notify_map_zoom(int x, int y);
   bool notify_invalidate();
   bool notify_update();
   bool notify_draw(Frame *frame);

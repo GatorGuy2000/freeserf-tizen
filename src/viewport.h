@@ -61,7 +61,6 @@ class Viewport : public GuiObject, public Map::Handler {
   unsigned int tile_use_counter;
 
   int offset_x, offset_y;
-  int last_width, last_height;
   unsigned int layers;
   Interface *interface;
   unsigned int last_tick;
@@ -81,6 +80,8 @@ class Viewport : public GuiObject, public Map::Handler {
 
   void move_to_map_pos(MapPos pos);
   void move_by_pixels(int x, int y);
+  void resize_map(int frame_width, int frame_height, float scale,
+                  double anchor_x = 0.5, double anchor_y = 0.5);
   MapPos get_current_map_pos();
 
   void screen_pix_from_map_pix(int mx, int my, int *sx, int *sy);

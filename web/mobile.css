@@ -93,6 +93,7 @@
         width: 100%;
         height: 100vh;
         height: 100dvh;
+        height: var(--viewport-height, 100dvh);
         overflow: hidden;
         padding: env(safe-area-inset-top) env(safe-area-inset-right)
                  env(safe-area-inset-bottom) env(safe-area-inset-left);
@@ -101,6 +102,7 @@
     .playing #gameContainer {
         flex: 1 1 0;
         min-height: 0;
+        min-width: 0;
         max-width: none;
         border-radius: 0;
         overflow: hidden;
@@ -128,7 +130,8 @@
     .playing #gameControls {
         display: grid;
         grid-template-columns: repeat(2, minmax(44px, 1fr));
-        align-content: center;
+        align-content: safe center;
+        overflow-y: auto;
         width: 116px;
     }
 }

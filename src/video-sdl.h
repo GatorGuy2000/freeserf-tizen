@@ -80,6 +80,9 @@ class VideoSDL : public Video {
   virtual void get_resolution(unsigned int *width, unsigned int *height);
   virtual void set_fullscreen(bool enable);
   virtual bool is_fullscreen();
+#ifdef __EMSCRIPTEN__
+  void resize_window(int width, int height);
+#endif
 
   virtual Video::Frame *get_screen_frame();
   virtual Video::Frame *create_frame(unsigned int width, unsigned int height);

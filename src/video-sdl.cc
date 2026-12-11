@@ -64,11 +64,16 @@ VideoSDL::VideoSDL() {
                      << " (driver: " << SDL_GetCurrentVideoDriver() << ")";
 
   /* Create window and renderer */
+  Uint32 flags = SDL_WINDOW_RESIZABLE;
+#ifdef __EMSCRIPTEN__
+  // The mobile wrapper sizes the backing store explicitly. Do not let
+  // SDL's browser resize callback copy the temporarily fitted CSS size.
+  if (!SDL_GetHintBoolean(SDL_HINT_TOUCH_MOUSE_EVENTS, SDL_TRUE)) flags = 0;
+#endif
   window = SDL_CreateWindow("freeserf",
                             SDL_WINDOWPOS_UNDEFINED,
                             SDL_WINDOWPOS_UNDEFINED,
-                            800, 600,
-                            SDL_WINDOW_RESIZABLE);
+                            800, 600, flags);
   if (window == NULL) {
     throw ExceptionSDL("Unable to create SDL window");
   }
@@ -147,12 +152,15 @@ VideoSDL::set_resolution(unsigned int width, unsigned int height, bool fs) {
     screen = new Video::Frame();
   }
 
+  // Set the window's logical size on the backbuffer, not on a texture.
+  SDL_SetRenderTarget(renderer, nullptr);
   /* Allocate new screen surface and texture */
   if (screen->texture != nullptr) {
     SDL_DestroyTexture(screen->texture);
   }
   screen->texture = create_texture(width, height);
 
+  SDL_SetRenderTarget(renderer, nullptr);
   /* Set logical size of screen. */
   if (SDL_RenderSetLogicalSize(renderer, width, height) != 0) {
     throw ExceptionSDL("Unable to set logical size");
@@ -163,7 +171,8 @@ void
 VideoSDL::get_resolution(unsigned int *width, unsigned int *height) {
   int w = 0;
   int h = 0;
-  SDL_GetRendererOutputSize(renderer, &w, &h);
+  // SDL_GetRendererOutputSize reports the bound texture when drawing offscreen.
+  SDL_GL_GetDrawableSize(window, &w, &h);
   if (width != nullptr) {
     *width = w;
   }
@@ -174,11 +183,22 @@ VideoSDL::get_resolution(unsigned int *width, unsigned int *height) {
 
 void
 VideoSDL::set_fullscreen(bool enable) {
-  int width = 0;
-  int height = 0;
-  SDL_GetRendererOutputSize(renderer, &width, &height);
+  unsigned int width = 0;
+  unsigned int height = 0;
+  get_resolution(&width, &height);
   set_resolution(width, height, enable);
 }
+
+#ifdef __EMSCRIPTEN__
+void
+VideoSDL::resize_window(int width, int height) {
+  int current_width = 0, current_height = 0;
+  SDL_GetWindowSize(window, &current_width, &current_height);
+  if (width != current_width || height != current_height) {
+    SDL_SetWindowSize(window, width, height);
+  }
+}
+#endif
 
 bool
 VideoSDL::is_fullscreen() {
@@ -220,7 +240,10 @@ VideoSDL::destroy_image(Video::Image *image) {
 
 void
 VideoSDL::warp_mouse(int x, int y) {
-  SDL_WarpMouseInWindow(window, x, y);
+  SDL_SetRenderTarget(renderer, nullptr);
+  int window_x, window_y;
+  SDL_RenderLogicalToWindow(renderer, x, y, &window_x, &window_y);
+  SDL_WarpMouseInWindow(window, window_x, window_y);
 }
 
 SDL_Surface *

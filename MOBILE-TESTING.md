@@ -1,8 +1,8 @@
-# Test FreeSerf mobile v0.2
+# Test FreeSerf mobile v0.2.1
 
 ## Start the Windows server
 
-1. Open the repository on GitHub. Select **mobile-touch-v0.2** from the
+1. Open the repository on GitHub. Select **mobile-touch-v0.2.1** from the
    branch menu, then click **Code → Download ZIP**.
 2. Extract the ZIP. Open the extracted folder that contains `web`. Right-click
    an empty spot in that folder and choose **Open in Terminal**.
@@ -37,9 +37,18 @@
 - [ ] Drag slowly in each direction, then use a fast swipe. Compare small
   consecutive drags with one longer drag. The map should follow the finger
   without jumping at the start or selecting a tile at release.
-- [ ] Pinch both ways, including immediately after a drag. Zoom should change
-  the map in discrete game steps. Lift one finger first and move the other.
-  The remaining finger should leave the map and selection alone until lifted.
+- [ ] Tap **Zoom +** repeatedly to reach 3×, then **Zoom −** repeatedly to reach
+  0.8×. Press **Reset zoom** to return to 1×. Terrain, buildings, and workers
+  should change size. The original wooden panel, popups, and browser buttons
+  should stay the same size. Check all four edges for black bands or clipping.
+- [ ] Pinch both ways over a landmark away from the center. The map should
+  zoom around the midpoint of your fingers. Lift one finger first and move the
+  other. The remaining finger should leave the map and selection alone.
+- [ ] At maximum zoom, rotate to portrait, return to landscape, and repeat
+  several times. Reveal or hide Safari's address bar if available. Check that
+  the game fills the available area each time and the wooden panel stays visible.
+- [ ] Pan and select tiles near each edge at both zoom limits. Open a building
+  panel, place a flag, and start and finish a road after changing zoom.
 - [ ] Hold on a flag or building for at least half a second and lift. Compare
   the result to right-clicking the same object with a mouse. Double-tap to
   check the original double-click action.
