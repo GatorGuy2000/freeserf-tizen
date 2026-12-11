@@ -55,6 +55,7 @@ class EventLoopSDL : public EventLoop {
   bool running;
 
 #ifdef __EMSCRIPTEN__
+  bool web_hidden = false;
   int web_zoom_level = 1;
   int mouse_previous_x = 0;
   int mouse_previous_y = 0;
@@ -76,6 +77,7 @@ class EventLoopSDL : public EventLoop {
   int web_command(int key, int modifier);
   void web_zoom(int steps, double x, double y);
   void web_resize(int width, int height);
+  void web_set_hidden(bool hidden);
 #endif
 
  protected:

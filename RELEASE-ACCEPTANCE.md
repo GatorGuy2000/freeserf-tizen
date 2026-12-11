@@ -27,3 +27,25 @@ from the accepted commit. The gameplay feature freeze is in effect.
 
 Extended advanced-mission testing, long-duration gameplay, physical tablet
 compatibility, and independent offline operation remain future validation.
+
+## FreeSerf mobile v0.3 acceptance record
+
+On December 11, 2026, the project owner approved the hosted v0.3 build
+after physical iPhone Safari testing. Results were **12/12 passed (100%)**,
+with 0 partial, 0 failed and 0 untested. No further defects were reported.
+
+The owner verified permanent HTTPS access, use without Windows, cellular
+access away from home Wi-Fi, version identification, private SPAE.PA import,
+original mission gameplay, map and touch controls, menu magnification,
+save management, hosted save persistence, save migration, and landscape
+and expanded gameplay.
+
+- **Accepted source** [v0.3](https://github.com/GatorGuy2000/freeserf-tizen/tree/v0.3)
+  at `06ef12af370fe4dc067fe861811c82335067f659`.
+- **Production artifact** [7d71f42](https://github.com/GatorGuy2000/freeserf-tizen/tree/7d71f42b82bb271d67b92302689e8f8e1adf2865)
+  at `7d71f42b82bb271d67b92302689e8f8e1adf2865` on `gh-pages`.
+- **Production build** [GitHub Pages run 48703123753](https://github.com/GatorGuy2000/freeserf-tizen/actions/runs/48703123753).
+
+The v0.4 branch starts from the accepted source. The gameplay freeze
+continues. The production branch requires the owner's explicit promotion
+approval after staged verification.

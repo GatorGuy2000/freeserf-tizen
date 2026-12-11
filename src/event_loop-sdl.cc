@@ -368,6 +368,9 @@ EventLoopSDL::run() {
    ms, driven by the browser frame. */
 void
 EventLoopSDL::run_iteration() {
+#ifdef __EMSCRIPTEN__
+  if (web_hidden) return;
+#endif
   static const int kMaxCatchUpSteps = 5;
 
   Graphics &gfx = Graphics::get_instance();
@@ -467,9 +470,22 @@ enum WebPointerAction {
 }  // namespace
 
 void
+EventLoopSDL::web_set_hidden(bool hidden) {
+  if (web_hidden == hidden) return;
+  web_hidden = hidden;
+  // Resume on the original cadence without replaying time in the background.
+  if (running) next_step = SDL_GetTicks() + TICK_LENGTH;
+  SDL_ResetKeyboard();
+  SDL_FlushEvents(SDL_KEYDOWN, SDL_MOUSEWHEEL);
+  drag_button = 0;
+  for (auto &click : last_click) click = 0;
+  touch_remainder_x = touch_remainder_y = 0;
+}
+
+void
 EventLoopSDL::web_pointer(int action, double x, double y,
                           double dx, double dy) {
-  if (!running) return;
+  if (!running || web_hidden) return;
 
   unsigned int width = 0, height = 0;
   Graphics::get_instance().get_resolution(&width, &height);
@@ -511,7 +527,7 @@ EventLoopSDL::web_pointer(int action, double x, double y,
 
 void
 EventLoopSDL::web_zoom(int steps, double x, double y) {
-  if (!running) return;
+  if (!running || web_hidden) return;
   static const float scales[] = {0.8f, 1.f, 1.25f, 1.5f, 2.f, 2.5f, 3.f};
   const int last_level = sizeof(scales) / sizeof(scales[0]) - 1;
   steps = std::max(-last_level, std::min(last_level, steps));
@@ -539,7 +555,7 @@ EventLoopSDL::web_resize(int width, int height) {
 
 int
 EventLoopSDL::web_command(int key, int modifier) {
-  if (!running) return -1;
+  if (!running || web_hidden) return -1;
   auto game = GameManager::get_instance().get_current_game();
   if (key == 'z' && modifier == 1) {
     return game && GameStore::get_instance().quick_save("quicksave",
@@ -569,6 +585,11 @@ freeserf_web_zoom(int steps, double x, double y) {
 EMSCRIPTEN_KEEPALIVE void
 freeserf_web_resize(int width, int height) {
   static_cast<EventLoopSDL &>(EventLoop::get_instance()).web_resize(width, height);
+}
+
+EMSCRIPTEN_KEEPALIVE void
+freeserf_web_set_hidden(int hidden) {
+  static_cast<EventLoopSDL &>(EventLoop::get_instance()).web_set_hidden(hidden != 0);
 }
 
 EMSCRIPTEN_KEEPALIVE int

@@ -50,14 +50,14 @@ class QuietServer(SimpleHTTPRequestHandler):
 
 
 @contextmanager
-def serve_web():
+def serve_web(directory=ROOT / "web", subpath=""):
     server = ThreadingHTTPServer(
-        ("127.0.0.1", 0), partial(QuietServer, directory=ROOT / "web")
+        ("127.0.0.1", 0), partial(QuietServer, directory=directory)
     )
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        yield f"http://127.0.0.1:{server.server_port}/"
+        yield f"http://127.0.0.1:{server.server_port}/{subpath}"
     finally:
         server.shutdown()
         server.server_close()
@@ -81,7 +81,7 @@ def start_game(context, address):
         {"name": "SPAE.PA", "mimeType": "application/octet-stream", "buffer": b"fixture"}
     )
     page.get_by_role("button", name="Start game").click()
-    expect(page.locator("body")).to_have_class("playing", timeout=15000)
+    expect(page.locator("body")).to_have_class(re.compile(r"\bplaying\b"), timeout=15000)
     return page
 
 
@@ -109,6 +109,33 @@ def live_tick(page):
 
 def apply_next_dialog(page, accept):
     page.once("dialog", lambda dialog: dialog.accept() if accept else dialog.dismiss())
+
+
+def exercise_visibility(page):
+    def set_hidden(hidden):
+        page.evaluate("""hidden => {
+            Object.defineProperty(document, 'hidden', { configurable: true, value: hidden });
+            document.dispatchEvent(new Event('visibilitychange'));
+        }""", hidden)
+
+    set_hidden(True)
+    tick = live_tick(page)
+    page.wait_for_timeout(400)
+    assert live_tick(page) == tick
+    assert page.evaluate("testEngine._freeserf_web_command(112, 0)") == -1
+    set_hidden(False)
+    page.wait_for_function(r"""before => testEngine._freeserf_web_save() &&
+        Number(/^  tick = (\d+)/m.exec(testEngine.FS.readFile(saveStage,
+        {encoding: 'utf8'}))[1]) > before""", arg=tick)
+    # Test a second transition while paused, without toggling the speed on resume.
+    assert page.evaluate("testEngine._freeserf_web_command(112, 0)") == 1
+    tick = live_tick(page)
+    set_hidden(True)
+    set_hidden(False)
+    page.wait_for_timeout(400)
+    assert live_tick(page) == tick
+    assert page.evaluate("testEngine._freeserf_web_command(112, 0)") == 0
+    page.evaluate("delete document.hidden")
 
 
 def exercise(page, browser_name):
@@ -237,6 +264,11 @@ def exercise(page, browser_name):
         page.set_viewport_size({"width": width, "height": height})
         for scale in ["75", "100", "125", "150", "175"]:
             page.get_by_label("Original menu scale").select_option(scale)
+        if page.locator("body").evaluate("element => element.classList.contains('standalone')"):
+            page.wait_for_function("""() => {
+                const [w, h] = gameRenderSize(gameContainer.clientWidth, gameContainer.clientHeight);
+                return canvas.width === w && canvas.height === h;
+            }""")
         dimensions = canvas.evaluate("element => [element.width, element.height]")
         page.get_by_role("button", name="Zoom in", exact=True).click()
         page.get_by_role("button", name="Reset map zoom").click()
@@ -269,8 +301,11 @@ def exercise_after_restart(page, saves):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--browser", choices=("chromium", "firefox", "webkit"), default="chromium")
+    parser.add_argument("--web-root", type=Path, default=ROOT / "web")
+    parser.add_argument("--subpath", default="")
+    parser.add_argument("--standalone", action="store_true")
     args = parser.parse_args()
-    with serve_web() as address, tempfile.TemporaryDirectory() as profile, sync_playwright() as play:
+    with serve_web(args.web_root, args.subpath) as address, tempfile.TemporaryDirectory() as profile, sync_playwright() as play:
         browser = getattr(play, args.browser)
         settings = {"viewport": {"width": 1280, "height": 1000}, "accept_downloads": True}
         if args.browser == "chromium":
@@ -279,7 +314,14 @@ def main():
             settings["permissions"] = ["clipboard-read", "clipboard-write"]
         context = browser.launch_persistent_context(profile, timeout=15000, **settings)
         try:
-            saves = exercise(start_game(context, address), args.browser)
+            if args.standalone:
+                context.add_init_script("Object.defineProperty(navigator, 'standalone', {value: true})")
+            page = start_game(context, address)
+            if args.standalone:
+                assert page.locator("body").evaluate("body => body.classList.contains('standalone')")
+                expect(page.locator("#installHelp")).to_be_hidden()
+            exercise_visibility(page)
+            saves = exercise(page, args.browser)
         finally:
             context.close()
         context = browser.launch_persistent_context(profile, timeout=15000, **settings)
