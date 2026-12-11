@@ -261,10 +261,44 @@
             <button class="control-btn" data-command="pause" aria-label="Pause or resume game">Pause</button>
             <button class="control-btn" data-command="menu" aria-label="Main menu">Menu</button>
             <button class="control-btn" data-command="sound" aria-label="Game sound effects">Sound</button>
-            <button class="control-btn" data-command="save" aria-label="Quick save game">Save</button>
+            <button class="control-btn" data-command="save" aria-label="Manage saved games">Save</button>
             <button class="control-btn" data-command="builds" aria-label="Toggle building-location indicators">Build sites</button>
+            <label class="menu-scale">Menus
+                <select id="menuScale" aria-label="Original menu scale">
+                    <option value="75">75%</option>
+                    <option value="100" selected>100%</option>
+                    <option value="125">125%</option>
+                    <option value="150">150%</option>
+                    <option value="175">175%</option>
+                </select>
+            </label>
             <button class="control-btn" id="fullscreenButton" aria-label="Expand game view" aria-pressed="false">Expand</button>
         </div>
+        <dialog id="saveManager" aria-labelledby="saveHeading">
+            <h2 id="saveHeading">Saved games</h2>
+            <fieldset>
+                <label for="saveList">Saved game</label>
+                <select id="saveList"></select>
+                <p id="saveDetails"></p>
+                <div class="save-actions">
+                    <button type="button" data-save-action="load" data-requires-save>Load</button>
+                    <button type="button" data-save-action="export" data-requires-save>Export</button>
+                    <button type="button" data-save-action="delete" data-requires-save>Delete</button>
+                </div>
+                <label for="saveName">New save name</label>
+                <input id="saveName" type="text" maxlength="69" autocomplete="off">
+                <div class="save-actions">
+                    <button type="button" data-save-action="create">Save current game</button>
+                    <button type="button" data-save-action="rename" data-requires-save>Rename selected</button>
+                </div>
+                <label for="saveImport">Import a FreeSerf save</label>
+                <input id="saveImport" type="file" accept=".save">
+                <form method="dialog">
+                    <button>Close</button>
+                </form>
+            </fieldset>
+            <p id="saveStatus" role="status"></p>
+        </dialog>
     </main>
 
     <footer>
@@ -272,6 +306,7 @@
     </footer>
 
     <script src="FreeSerf.js" defer></script>
+    <script src="save-manager.js" defer></script>
     <script src="mobile-controls.js" defer></script>
     <script src="launcher.js" defer></script>
 </body>

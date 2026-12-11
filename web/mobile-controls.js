@@ -127,15 +127,30 @@ function gameRenderSize(width, height) {
     return [Math.round(frameWidth), Math.round(frameWidth / aspect)];
 }
 
-function enableGameControls(instance, canvas, saveStorageReady) {
+function enableGameControls(instance, canvas, openSaveManager) {
     const main = document.querySelector('main');
     const stage = document.getElementById('gameContainer');
     const controls = document.getElementById('gameControls');
     const fullscreen = document.getElementById('fullscreenButton');
     const status = document.getElementById('gameStatus');
+    const menuScale = document.getElementById('menuScale');
+    const scaleKey = 'freeserf.menu-scale';
+    try {
+        const savedScale = localStorage.getItem(scaleKey);
+        if (Array.from(menuScale.options).some(option => option.value === savedScale)) {
+            menuScale.value = savedScale;
+        }
+    } catch { /* Storage can be disabled in the browser. */ }
+    instance._freeserf_web_menu_scale(Number(menuScale.value));
+    menuScale.addEventListener('change', () => {
+        instance._freeserf_web_menu_scale(Number(menuScale.value));
+        try {
+            localStorage.setItem(scaleKey, menuScale.value);
+        } catch { showStatus('The menu scale could not be remembered.'); }
+    });
     const commands = {
         pause: ['p'], slower: ['-'], faster: ['+'],
-        menu: ['n', 1], sound: ['s'], save: ['z', 1], builds: ['b']
+        menu: ['n', 1], sound: ['s'], builds: ['b']
     };
     const zoomSteps = { zoomIn: 1, zoomOut: -1, zoomReset: 0 };
     const coarsePointer = matchMedia('(pointer: coarse)');
@@ -223,7 +238,12 @@ function enableGameControls(instance, canvas, saveStorageReady) {
     }
     document.addEventListener('fullscreenchange', syncFullscreenButton);
     window.addEventListener('keydown', event => {
-        if ((event.ctrlKey || event.metaKey) && !event.shiftKey &&
+        if (document.getElementById('saveManager').open) return;
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            if (!event.repeat) openSaveManager();
+        } else if ((event.ctrlKey || event.metaKey) && !event.shiftKey &&
             event.key.toLowerCase() === 'f' && !event.repeat) {
             event.preventDefault();
             event.stopImmediatePropagation();
@@ -252,16 +272,12 @@ function enableGameControls(instance, canvas, saveStorageReady) {
                 instance._freeserf_web_zoom(zoomSteps[action], 0.5, 0.5);
                 return;
             }
-            const result = command(...commands[action]);
             if (action === 'save') {
-                if (!result || result < 0) {
-                    showStatus('Could not save the game.');
-                } else if (!saveStorageReady) {
-                    showStatus('Saved for this session only.');
-                } else {
-                    showStatus('Quicksave created.');
-                }
-            } else if (action === 'pause' && result >= 0) {
+                openSaveManager();
+                return;
+            }
+            const result = command(...commands[action]);
+            if (action === 'pause' && result >= 0) {
                 button.textContent = result ? 'Resume' : 'Pause';
                 button.setAttribute('aria-label', result ? 'Resume game' : 'Pause game');
             } else if (action === 'sound' && result >= 0) {
@@ -278,4 +294,5 @@ function enableGameControls(instance, canvas, saveStorageReady) {
     controls.hidden = false;
     updateVisualViewport();
     resizeStage();
+    return showStatus;
 }

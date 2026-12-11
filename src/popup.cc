@@ -35,6 +35,9 @@
 #include "src/event_loop.h"
 #include "src/minimap.h"
 #include "src/mission.h"
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 #include "src/viewport.h"
 #include "src/inventory.h"
 #include "src/list.h"
@@ -3769,6 +3772,13 @@ PopupBox::handle_action(int action, int x_, int /*y_*/) {
     interface->close_popup();
     break;
   case ACTION_SHOW_SAVE:
+#ifdef __EMSCRIPTEN__
+    if (EM_ASM_INT({
+      if (!Module.openSaveManager) return 0;
+      Module.openSaveManager();
+      return 1;
+    })) break;
+#endif
     file_list->set_displayed(true);
     file_field->set_displayed(true);
     set_box(TypeLoadSave);

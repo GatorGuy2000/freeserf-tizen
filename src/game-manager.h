@@ -57,6 +57,7 @@ class GameManager {
   bool start_random_game();
   bool start_game(PGameInfo game_info);
   bool load_game(const std::string &path);
+  void activate_loaded_game(PGame game);
 
  protected:
   void set_current_game(PGame new_game);

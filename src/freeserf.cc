@@ -43,11 +43,43 @@
 // ============================================================================
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+#include <fstream>
+#include "src/savegame.h"
 
 // Static context for main loop - needed for emscripten_set_main_loop
 static EventLoop *g_event_loop = nullptr;
 static Interface *g_interface = nullptr;
 static bool g_game_running = true;
+
+// The browser stages files in MEMFS before committing changes to IndexedDB.
+static const char kWebSaveStage[] = "/tmp/freeserf-web.save";
+
+extern "C" {
+EMSCRIPTEN_KEEPALIVE int freeserf_web_save() {
+  if (!g_interface || !g_interface->can_save_current_game()) return 0;
+  return GameStore::get_instance().save(kWebSaveStage,
+                                        g_interface->get_game().get());
+}
+
+EMSCRIPTEN_KEEPALIVE int freeserf_web_read_save(int activate) {
+  if (activate && !g_interface) return 0;
+  std::ifstream input(kWebSaveStage);
+  auto game = std::make_shared<Game>();
+  if (!input || !GameStore::get_instance().read(&input, game.get()) ||
+      !game->get_player(0)) return 0;
+  if (activate) {
+    g_interface->prepare_for_web_load();
+    GameManager::get_instance().activate_loaded_game(game);
+  }
+  return 1;
+}
+
+EMSCRIPTEN_KEEPALIVE void freeserf_web_menu_scale(int percent) {
+  if (g_interface && percent >= 75 && percent <= 175) {
+    g_interface->set_menu_scale(percent / 100.f);
+  }
+}
+}
 
 // One iteration of the game loop
 void main_loop_iteration() {

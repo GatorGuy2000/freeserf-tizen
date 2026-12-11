@@ -221,6 +221,11 @@ class Interface : public GuiObject, public GameManager::Handler {
   void open_popup(int box);
   void close_popup();
 
+#ifdef __EMSCRIPTEN__
+  void set_menu_scale(float scale);
+  bool can_save_current_game() const { return game && !init_box; }
+  void prepare_for_web_load();
+#endif
   void open_game_init();
   void close_game_init();
   /* Box of the advanced options; closing it closes the options too. */
@@ -270,6 +275,8 @@ class Interface : public GuiObject, public GameManager::Handler {
 
   virtual void internal_draw();
   virtual void layout();
+  void layout_menus(int panel_x, int panel_y);
+  float menu_scale = 1.f;
   virtual bool handle_key_pressed(char key, int modifier);
 
   // GameManager::Handler implementation

@@ -3018,6 +3018,9 @@ operator >> (SaveReaderText &reader, Game &game) {
     size = (col_size + row_size) - 9;
   }
 
+  if (size < 3 || size > 10) {
+    throw ExceptionFreeserf("Invalid map size in file");
+  }
   /* Initialize remaining map dimensions. */
   game.map.reset(new Map(MapGeometry(size)));
   for (SaveReaderText* subreader : reader.get_sections("map")) {

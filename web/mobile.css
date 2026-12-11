@@ -142,3 +142,64 @@
         padding: 2px;
     }
 }
+
+.menu-scale {
+    align-self: center;
+    display: grid;
+    justify-items: center;
+    font-size: 0.8em;
+}
+
+.menu-scale select {
+    min-height: 44px;
+    max-width: 100%;
+    font: inherit;
+}
+
+#saveManager {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(480px, calc(100% - 2rem));
+    max-height: calc(100vh - 2rem);
+    max-height: calc(100dvh - max(2rem, env(safe-area-inset-top) + env(safe-area-inset-bottom)));
+    overflow: auto;
+    border: 1px solid #637485;
+    border-radius: 8px;
+    background: #14181f;
+    color: #fff;
+    padding: 1rem;
+    color-scheme: dark;
+}
+
+#saveManager::backdrop {
+    background: #000a;
+}
+
+#saveManager fieldset {
+    display: grid;
+    gap: 0.6rem;
+    border: 0;
+    margin: 0.8rem 0 0;
+    min-width: 0;
+}
+
+#saveManager :is(input, select, button) {
+    min-height: 44px;
+    max-width: 100%;
+    font: inherit;
+}
+
+#saveManager button {
+    padding: 0.3rem 0.7rem;
+}
+
+#saveManager :is(#saveStatus, #saveDetails) {
+    overflow-wrap: anywhere;
+}
+
+#saveManager .save-actions {
+    display: flex;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+}
