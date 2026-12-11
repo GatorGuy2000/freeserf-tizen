@@ -158,11 +158,12 @@
 
 #saveManager {
     position: fixed;
-    inset: 0;
+    inset: calc(var(--save-viewport-top, 0px) + var(--save-viewport-height, 100vh) / 2) 0 auto;
+    transform: translateY(-50%);
     margin: auto;
     width: min(480px, calc(100% - 2rem));
     max-height: calc(100vh - 2rem);
-    max-height: calc(100dvh - max(2rem, env(safe-area-inset-top) + env(safe-area-inset-bottom)));
+    max-height: calc(var(--save-viewport-height, 100dvh) - max(2rem, env(safe-area-inset-top) + env(safe-area-inset-bottom)));
     overflow: auto;
     border: 1px solid #637485;
     border-radius: 8px;
@@ -202,4 +203,10 @@
     display: flex;
     gap: 0.4rem;
     flex-wrap: wrap;
+}
+
+
+#renameSave:not([hidden]) {
+    display: grid;
+    gap: 0.6rem;
 }

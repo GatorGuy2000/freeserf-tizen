@@ -170,6 +170,9 @@ function enableGameControls(instance, canvas, openSaveManager) {
 
     const resetTouch = installTouchControls(
         canvas, instance._freeserf_web_pointer, instance._freeserf_web_zoom);
+    canvas.addEventListener('pointerdown', () => canvas.focus({ preventScroll: true }));
+    // A key released while focus is in an HTML control will not reach SDL.
+    canvas.addEventListener('blur', instance._freeserf_web_reset_keyboard);
 
     function fitCanvas() {
         if (!canvas.width || !canvas.height) return;
@@ -255,25 +258,22 @@ function enableGameControls(instance, canvas, openSaveManager) {
         }
     }, true);
 
-    for (const type of ['keydown', 'keyup']) {
-        controls.addEventListener(type, event => event.stopPropagation());
-    }
     controls.addEventListener('click', async event => {
         const button = event.target.closest('button');
         if (!button) return;
+        const action = button.dataset.command;
+        if (action === 'save') {
+            openSaveManager();
+            return;
+        }
         if (event.detail > 0) canvas.focus({ preventScroll: true });
         try {
             if (button === fullscreen) {
                 await toggleFullscreen();
                 return;
             }
-            const action = button.dataset.command;
             if (Object.hasOwn(zoomSteps, action)) {
                 instance._freeserf_web_zoom(zoomSteps[action], 0.5, 0.5);
-                return;
-            }
-            if (action === 'save') {
-                openSaveManager();
                 return;
             }
             const result = command(...commands[action]);

@@ -1,8 +1,8 @@
-# Test FreeSerf mobile v0.2.2
+# Test FreeSerf mobile v0.2.3
 
 ## Start the Windows server
 
-1. Open the repository on GitHub. Select **mobile-touch-v0.2.2** from the
+1. Open the repository on GitHub. Select **mobile-touch-v0.2.3** from the
    branch menu, then click **Code → Download ZIP**.
 2. Extract the ZIP. Open the extracted folder that contains `web`. Right-click
    an empty spot in that folder and choose **Open in Terminal**.
@@ -25,6 +25,39 @@
 6. Put your private `SPAE.PA` in the iPhone's **Files** app, select it with
    **Choose files…**, then tap **Start game**. Press **Ctrl+C** in the server
    terminal when you're finished.
+
+## v0.2.3 save-manager acceptance
+
+Test at the same browser origin you used for v0.2.2. On the established
+network, use **http://192.168.12.69:8080/** on the iPhone and
+**http://localhost:8080/** on Windows. If you open the terminal inside
+`web` instead of its parent folder, run:
+
+```powershell
+py -m http.server 8080 --bind 0.0.0.0
+```
+
+- [ ] Open **Save**, tap **New save name**, and type `Mission 2 - Castle (A7)`
+  with the on-screen keyboard. Edit it using Backspace, cursor movement, and
+  selection. Try copy, cut, paste, and AutoFill. The game should remain still
+  while you enter a name. Close the manager and check that game input works.
+- [ ] With a physical keyboard, also check Delete, arrows, and Tab and
+  Shift+Tab. Reopen the save manager after canceling, after a bad filename,
+  and after a rejected overwrite. You should still be able to type.
+- [ ] Use **Save current game** to create two different checkpoints. Select the
+  first checkpoint in the dropdown and tap **Rename selected**. Edit the
+  prefilled name and tap **Rename**. The old name should disappear and a
+  success message should show the new one.
+- [ ] Try renaming to the second save's name. The manager should show a
+  conflict and keep both files. Restart Safari, reopen the renamed save, and
+  check the original settlement. Compare it with the second checkpoint.
+- [ ] With the keyboard showing, rotate between portrait and landscape. Check
+  that you can scroll to the actions and close the dialog. Repeat on iPad or
+  Fire Silk when available, and check Windows Firefox or Chromium.
+- [ ] Confirm overwrite and delete still ask first. Export/reimport a save,
+  reject a damaged file, and verify the original autosave stays separate.
+  Repeat the map, long-press demolition, and independent menu-scale checks
+  below.
 
 ## iPhone checklist
 
@@ -68,6 +101,23 @@
 
 ## Development checks
 
+The optional browser regression runs the shipped Wasm main loop with synthetic
+animation metadata and a native-generated map save from
+`tests/fixtures/keyboard-game.save.gz`. The fixture was generated with the
+FreeSerf native game manager and serializer. It contains no original game data.
+The test uses real browser key events and a persistent browser profile.
+
+With Python Playwright and the relevant browsers installed, run
+`python tests/test_save_browser.py --browser chromium`. The same command
+accepts `webkit` or `firefox`. The compressed fixture stays outside `web`.
+
+The v0.2.2 dialog stopped keydown and keyup at the dialog, but SDL registered
+a separate keypress listener on the window. With SDL text input enabled,
+Emscripten canceled keypress before the browser could insert a character.
+The v0.2.3 web shell registers SDL keyboard listeners on the canvas and
+clears SDL key state when canvas focus moves to an HTML control.
+
+
 Run the gesture tests with `node --test tests/web-touch.test.cjs`. They use
 Node's built-in test runner.
 
@@ -86,7 +136,7 @@ cp build-mobile/src/FreeSerf.{js,wasm} web/
 
 The owner passed all nine v0.2.1 checks on a physical iPhone in Safari on
 December 10, 2026. Repeat them on this branch with your own `SPAE.PA`.
-Use the same setup above and download branch **mobile-touch-v0.2.2**.
+These save and scaling checks also apply to v0.2.3.
 
 - [ ] Repeat pan, precise tap, pinch, long press, road construction, building
   construction, landscape layout, Expand, and supplemental controls. Verify
