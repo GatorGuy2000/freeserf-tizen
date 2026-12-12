@@ -169,3 +169,19 @@ Once the new launcher opens, confirm the v0.5.1 label, a verified application
 cache and your existing save list. Resume the physical corrective checklist.
 If recovery stops, the message includes the resource and failure stage. Keep
 the installed app and all browser data in place.
+
+
+### If recovery reported an index.html file-length mismatch
+
+The recovery build downloads the launcher as a binary artifact, then
+checks its actual byte length and SHA-256 before storing it as HTML.
+The public launcher and the verified artifact contain the same bytes.
+The previous verified launcher remains available while recovery is
+incomplete.
+
+On the existing iPhone installation, tap **Open the verified previous
+launcher** on the old recovery screen. Use **Check files and updates**
+and **Install verified update**. Then close the app and reopen it using
+the same Home Screen icon. Tap **Verify and install v0.5.1** on the new
+recovery screen. If it stops, tap **Copy diagnostic report** and share
+the copied text. The report contains public release and response details.

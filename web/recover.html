@@ -9,6 +9,7 @@ body { margin: 1.5rem auto; padding: 0 1rem; max-width: 36rem; font: 1rem/1.5 sy
 button, a { font: inherit; padding: .55rem; }
 button { margin-bottom: .5rem; }
 a { color: #b9deb1; }
+textarea { box-sizing: border-box; width: 100%; font: .9rem/1.4 monospace; }
 #recoveryStatus { overflow-wrap: anywhere; }
 </style>
 </head>
@@ -17,6 +18,13 @@ a { color: #b9deb1; }
 <p>Stay online and close other Serf City Test windows first. This checks and replaces application files. Your saves and stored original game data stay on this device.</p>
 <button id="repair" type="button">Verify and install v0.5.1</button>
 <p id="recoveryStatus" role="status"></p>
+<details id="recoveryDiagnostics" hidden>
+    <summary>Verification details</summary>
+    <label for="diagnosticReport">Local diagnostic report</label>
+    <textarea id="diagnosticReport" rows="12" readonly></textarea>
+    <button id="copyReport" type="button">Copy diagnostic report</button>
+    <span id="copyStatus" role="status"></span>
+</details>
 <p><a id="previous" hidden>Open the verified previous launcher</a></p>
 <script id="release" type="application/json">__RELEASE__</script>
 <script>
@@ -32,6 +40,29 @@ a { color: #b9deb1; }
     status.textContent = 'Target revision ' + release.revision.slice(0, 12) + '. Ready to check the update.';
     let verified = 0;
     let resource = '';
+    let diagnostic;
+    const details = document.getElementById('recoveryDiagnostics');
+    const report = document.getElementById('diagnosticReport');
+    const copyStatus = document.getElementById('copyStatus');
+
+    function publicURL(value) {
+        if (!value) return null;
+        const url = new URL(value);
+        return url.origin + url.pathname;
+    }
+
+    document.getElementById('copyReport').addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(report.value);
+            copyStatus.textContent = 'Report copied.';
+        } catch {
+            report.focus();
+            report.select();
+            report.setSelectionRange(0, report.value.length);
+            copyStatus.textContent = 'Report selected. Use Copy from your device’s menu.';
+        }
+    });
+
     previous.href = new URL('previous/', scope);
     previous.hidden = !release.previous;
     const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -42,22 +73,49 @@ a { color: #b9deb1; }
             resource = file.path;
             status.textContent = 'Release ' + release.revision.slice(0, 12) + ' · ' +
                 verified + '/' + release.files.length + ' checked · ' + resource;
-            const url = new URL(file.path === 'index.html' ? '' : file.path, bundle);
+            const url = new URL(file.download || file.path, bundle);
+            diagnostic = {
+                revision: release.revision, resource, verified, total: release.files.length,
+                stage: 'fetch', requestedURL: publicURL(url.href), expectedBytes: file.size,
+                expectedSHA256: file.hash,
+                controllingWorker: publicURL(navigator.serviceWorker?.controller?.scriptURL)
+            };
             const response = await fetch(url, { cache: 'no-store', redirect: 'manual',
                 headers: { 'X-Serf-Recovery': '1' } });
-            if (response.type === 'opaqueredirect') throw new Error('Unexpected redirect');
+            diagnostic.stage = 'response';
+            diagnostic.finalURL = publicURL(response.url);
+            diagnostic.httpStatus = response.status;
+            diagnostic.responseType = response.type;
+            diagnostic.redirected = response.redirected || response.type === 'opaqueredirect';
+            diagnostic.headers = Object.fromEntries([
+                'Content-Type', 'Content-Encoding', 'Content-Length', 'Cache-Control',
+                'Age', 'ETag', 'Vary', 'CF-Cache-Status', 'CF-Ray'
+            ].map(name => [name, response.headers.get(name)]));
+            if (diagnostic.redirected) throw new Error('Unexpected redirect');
             if (!response.ok) throw new Error('HTTP ' + response.status);
-            const type = response.headers.get('Content-Type');
+            const type = diagnostic.headers['Content-Type'];
             if (file.path.endsWith('.wasm') && type?.split(';')[0].trim() !== 'application/wasm') {
                 throw new Error('Unexpected WebAssembly content type');
             }
+            diagnostic.stage = 'read body';
             const bytes = await response.arrayBuffer();
-            if (bytes.byteLength !== file.size) throw new Error('File length does not match this release');
+            diagnostic.actualBytes = bytes.byteLength;
+            diagnostic.stage = 'verify bytes';
             const digest = await crypto.subtle.digest('SHA-256', bytes);
             const hash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+            diagnostic.actualSHA256 = hash;
+            // workerStart is a dispatch hint, not proof that a worker supplied the response.
+            const timing = performance.getEntriesByName(url.href, 'resource').at(-1);
+            if (timing) diagnostic.serviceWorkerDispatch = timing.workerStart > 0;
+            if (bytes.byteLength !== file.size) {
+                throw new Error('File length mismatch: expected ' + file.size + ', received ' + bytes.byteLength + ' bytes');
+            }
             if (hash !== file.hash) throw new Error('SHA-256 does not match this release');
-            await cache.put(new URL(file.path, scope), new Response(bytes,
-                { headers: { 'Content-Type': type || 'application/octet-stream' } }));
+            diagnostic.stage = 'write verified resource';
+            await cache.put(new URL(file.path, scope), new Response(bytes, { headers: {
+                'Content-Type': file.path === 'index.html' ? 'text/html; charset=utf-8' :
+                    type || 'application/octet-stream'
+            } }));
             verified++;
         }
         resource = '';
@@ -111,14 +169,21 @@ a { color: #b9deb1; }
     button.addEventListener('click', async () => {
         button.disabled = true;
         verified = 0;
+        diagnostic = { revision: release.revision, stage: 'open cache' };
+        details.hidden = true;
+        copyStatus.textContent = '';
         try {
             await prepare();
+            diagnostic = { revision: release.revision, verified, total: release.files.length, stage: 'activate' };
             status.textContent = verified + '/' + release.files.length + ' verified. Activating the launcher…';
             await activate();
             location.replace(scope.href);
         } catch (error) {
             status.textContent = verified + '/' + release.files.length + ' verified. ' +
                 (resource ? resource + ' · ' : '') + error.message + '. Your game data has been retained.';
+            report.value = JSON.stringify({ ...diagnostic, error: error.message }, null, 2);
+            details.hidden = false;
+            details.open = true;
             button.disabled = false;
         }
     });

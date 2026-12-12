@@ -4,6 +4,8 @@
 import argparse
 from functools import partial
 from http.server import ThreadingHTTPServer
+import hashlib
+import json
 from pathlib import Path
 import re
 import shutil
@@ -14,14 +16,35 @@ from playwright.sync_api import expect, sync_playwright
 from test_offline_browser import FIXTURE, Handler, INIT, assert_stored, expect_ready, start
 
 
+ADDED_HTML = b"<!-- substituted by the test server -->"
+
+
 class RecoveryHandler(Handler):
     def do_GET(self):
+        if self.server.transform_html and "/releases/" in self.path and self.path.endswith("/"):
+            self.send_payload(b"<!doctype html><title>Substituted HTML alias</title>", "text/html")
+            return
+        if self.server.corrupt_binary and self.path.endswith("/launcher.bin"):
+            data = Path(self.translate_path(self.path)).read_bytes()
+            if self.server.corrupt_binary == "longer":
+                data += ADDED_HTML
+            else:
+                data = b"!" + data[1:]
+            self.send_payload(data, "application/octet-stream")
+            return
         if (self.server.block_update and self.path.endswith("/sw.js")) or (
             self.server.fail_resource and self.path.endswith("/FreeSerf.wasm") and "/releases/" in self.path
         ):
             self.send_error(503)
             return
         super().do_GET()
+
+    def send_payload(self, data, content_type):
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
 
 
 def launch(play, browser, profile):
@@ -63,6 +86,7 @@ def recover(play, browser, mode, profile, address, server, app, candidate):
     assert installed_scope == address
     server.block_update = mode == "direct"
     server.fail_resource = True
+    server.transform_html = True
     shutil.copytree(candidate, app, dirs_exist_ok=True)
     if mode == "direct":
         page.goto(address + "recover/")
@@ -81,12 +105,43 @@ def recover(play, browser, mode, profile, address, server, app, candidate):
         server.cut = False
         page.goto(address)
     button = page.get_by_role("button", name="Verify and install v0.5.1")
+    spec = json.loads((candidate / "sw.js").read_text().splitlines()[0][len("const RELEASE = "):-1])
+    launcher = next(file for file in spec["files"] if file["path"] == "index.html")
+    url = address + spec["assetRoot"] + launcher["download"]
+    original = (candidate / "index.html").read_bytes()
+    server.corrupt_binary = "longer"
+    button.click()
+    expect(page.locator("#recoveryStatus")).to_contain_text("0/16 verified. index.html")
+    expect(page.locator("#recoveryStatus")).to_contain_text("File length mismatch")
+    diagnostic = json.loads(page.locator("#diagnosticReport").input_value())
+    assert diagnostic["revision"] == spec["revision"]
+    assert diagnostic["stage"] == "verify bytes"
+    assert diagnostic["requestedURL"] == diagnostic["finalURL"] == url
+    assert diagnostic["actualBytes"] == launcher["size"] + len(ADDED_HTML)
+    assert diagnostic["expectedBytes"] == launcher["size"]
+    assert diagnostic["expectedSHA256"] == launcher["hash"]
+    assert diagnostic["actualSHA256"] == hashlib.sha256(original + ADDED_HTML).hexdigest()
+    assert diagnostic["httpStatus"] == 200 and not diagnostic["redirected"]
+
+    server.corrupt_binary = "same length"
+    button.click()
+    expect(page.locator("#recoveryStatus")).to_contain_text("SHA-256 does not match this release")
+    diagnostic = json.loads(page.locator("#diagnosticReport").input_value())
+    assert diagnostic["actualBytes"] == diagnostic["expectedBytes"]
+    assert diagnostic["actualSHA256"] != diagnostic["expectedSHA256"]
+    server.corrupt_binary = None
+
     button.click()
     expect(page.locator("#recoveryStatus")).to_contain_text("FreeSerf.wasm · HTTP 503")
     server.fail_resource = False
     button.click()
     expect(page.locator(".subtitle")).to_contain_text("v0.5.1", timeout=30000)
     expect(page.locator('[data-offline="shell"]')).to_contain_text(re.compile("verified", re.I))
+    cached = page.evaluate("""async id => {
+        const cache = await caches.open('serf-city-shell:' + new URL('./', location.href).href + id);
+        return (await cache.keys()).length;
+    }""", spec["id"])
+    assert cached == len(spec["files"]) + 1
     expect(page.locator("#offlineBackupFile option")).to_contain_text("Before recovery.save")
     assert page.evaluate("async () => (await navigator.serviceWorker.ready).scope") == installed_scope
     page.locator("#keepOriginal").check()
@@ -121,6 +176,8 @@ if __name__ == "__main__":
         shutil.copytree(args.baseline, app)
         server = ThreadingHTTPServer(("127.0.0.1", 0), partial(RecoveryHandler, directory=root))
         server.cut = server.interrupt = server.block_update = server.fail_resource = False
+        server.transform_html = False
+        server.corrupt_binary = None
         Thread(target=server.serve_forever, daemon=True).start()
         address = f"http://127.0.0.1:{server.server_port}/freeserf-tizen/"
         try:

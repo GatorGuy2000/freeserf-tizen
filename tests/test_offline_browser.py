@@ -221,7 +221,7 @@ def run(play, profile, server, app, address):
     immutable = app / replacement_assets
     for name, value in replacement.items():
         if name != "sw.js":
-            target = immutable / name
+            target = immutable / ('launcher.bin' if name == 'index.html' else name)
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(value)
     (app / "sw.js").write_bytes(replacement["sw.js"])

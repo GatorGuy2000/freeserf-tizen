@@ -84,7 +84,7 @@ async function verifiedPrevious() {
 async function download(file) {
     // Directory URLs avoid the static host's index.html redirect. Each
     // resource is namespaced by its inventory, independently of edge caches.
-    const url = new URL(file.path === 'index.html' ? '' : file.path, assetBase);
+    const url = new URL(file.download || file.path, assetBase);
     let response;
     try {
         response = await fetch(url, { cache: 'no-store', redirect: 'manual' });
@@ -97,7 +97,8 @@ async function download(file) {
     await verifyResponse(response, file);
     // Serve the cached bytes at their public app URLs, including navigation.
     return new Response(response.body, { headers: {
-        'Content-Type': response.headers.get('Content-Type') || 'application/octet-stream'
+        'Content-Type': file.path === 'index.html' ? 'text/html; charset=utf-8' :
+            response.headers.get('Content-Type') || 'application/octet-stream'
     } });
 }
 

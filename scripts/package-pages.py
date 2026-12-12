@@ -99,8 +99,12 @@ def main():
         target = args.output / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
-        inventory.append({"path": name, "size": len(data),
-                          "hash": hashlib.sha256(data).hexdigest()})
+        entry = {"path": name, "size": len(data), "hash": hashlib.sha256(data).hexdigest()}
+        if name == "index.html":
+            # Serve verified launcher bytes through a non-HTML URL. The public
+            # index still supports normal navigation before a worker is active.
+            entry["download"] = "launcher.bin"
+        inventory.append(entry)
     inventory_json = json.dumps(inventory, separators=(",", ":"))
     release = {"id": hashlib.sha256(inventory_json.encode()).hexdigest(),
                "revision": commit, "assetRoot": asset_root, "files": inventory}
@@ -111,6 +115,7 @@ def main():
         target = immutable / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(args.output / name, target)
+    shutil.copyfile(args.output / "index.html", immutable / "launcher.bin")
     legacy = (json.loads(git("show", f"{commit}:web/legacy-staging-shell.json"))
               if args.staging else None)
     template = git("show", f"{commit}:web/recover.html").decode()
