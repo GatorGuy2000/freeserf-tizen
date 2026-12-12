@@ -6,6 +6,7 @@ import argparse
 import base64
 import json
 import hashlib
+import shutil
 from pathlib import Path
 import subprocess
 
@@ -71,7 +72,9 @@ def main():
             data = data.replace(marker, links.encode("utf-8"))
             data = data.replace(b"</head>",
                                 b'    <meta name="wasm-integrity" content="' +
-                                integrity("FreeSerf.wasm") + b'">\n</head>', 1)
+                                integrity("FreeSerf.wasm") + b'">\n' +
+                                b'    <meta name="application-revision" content="' +
+                                commit.encode() + b'">\n</head>', 1)
             for script in (name for name in WEB_FILES if name.endswith(".js")):
                 source = b'src="' + script.encode() + b'"'
                 data = data.replace(source, source + b' integrity="' + integrity(script) + b'"', 1)
@@ -93,7 +96,15 @@ def main():
         inventory.append({"path": name, "size": len(data),
                           "hash": hashlib.sha256(data).hexdigest()})
     inventory_json = json.dumps(inventory, separators=(",", ":"))
-    release = {"id": hashlib.sha256(inventory_json.encode()).hexdigest(), "files": inventory}
+    release = {"id": hashlib.sha256(inventory_json.encode()).hexdigest(),
+               "revision": commit, "files": inventory}
+    # An installing worker must not depend on mutable deployment aliases.
+    # Use ordinary paths since hosting proxies can block cache-busting queries.
+    immutable = args.output / "releases" / release["id"]
+    for name in WEB_FILES:
+        target = immutable / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(args.output / name, target)
     worker = git("show", f"{commit}:web/sw.js")
     (args.output / "sw.js").write_bytes(
         ("const RELEASE = " + json.dumps(release, separators=(",", ":")) + ";\n").encode() + worker)
