@@ -68,8 +68,8 @@ artifact. Independent offline operation is planned for v0.5.
 ## v0.4 staging, promotion and rollback
 
 See [PWA.md](PWA.md) for installation, storage migration and device checks.
-The public staging build is hosted at
-[Serf City Mobile v0.4 Staging](https://serf-city-mobile-v04-staging.bestearth130.chatgpt.site/).
+The public staging origin is hosted at
+[Serf City Mobile Staging](https://serf-city-mobile-v04-staging.bestearth130.chatgpt.site/).
 The prior Cloud preview required a ChatGPT session. GitHub rejected staging
 repository creation with the connected credentials. This public Site has
 its own HTTPS hostname and accepts visitors without sign-in.
@@ -79,6 +79,7 @@ Web Locks from production by origin. A second repository on the same
 `gatorguy2000.github.io` hostname would share that storage origin. Export a
 save from production and explicitly import a copy to test it on staging.
 The stage's manifest and Apple Home Screen name identify the app as a test.
+The staging origin now hosts the v0.5 candidate.
 
 To reproduce the staging package on a local test server, run the following
 commands at the repository root. On Windows, use `py` in place of `python3`.
@@ -98,3 +99,11 @@ production manifest, icons, Wasm, source ZIP and revision under HTTPS.
 To roll back, revert the promotion commit on `gh-pages` and wait for
 Pages to deploy. Verify that `source-revision.txt` returns the accepted
 v0.3 source revision. Keep the production origin and browser storage intact.
+
+## Offline release operations
+
+The live v0.4 release comes from the exact accepted v0.4 tag. The Pages
+commit is fa5f5ac. To reproduce that deployment, use the packager from
+a v0.4 checkout. For v0.5, the packager also emits a generated sw.js tied
+to the application inventory. Use the staging switch only for the test
+site. See [OFFLINE.md](OFFLINE.md) for verification, promotion and rollback.

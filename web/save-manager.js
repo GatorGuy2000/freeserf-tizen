@@ -96,6 +96,15 @@ function createSaveStorage(fs, storageReady) {
     };
 }
 
+function downloadSave(filename, bytes) {
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
 function createSaveManager(instance, storage) {
     const dialog = document.getElementById('saveManager');
     const list = document.getElementById('saveList');
@@ -160,7 +169,7 @@ function createSaveManager(instance, storage) {
 
     async function validateImport(bytes) {
         // A parser trap must stay inside a separate engine instance.
-        const validator = await FreeSerf({ noInitialRun: true });
+        const validator = await createReleaseEngine({ noInitialRun: true });
         validator.FS.writeFile(saveStage, bytes);
         if (!validator._freeserf_web_read_save(0)) {
             throw new Error('This file is not a readable FreeSerf text save.');
@@ -210,13 +219,7 @@ function createSaveManager(instance, storage) {
             return 'Save deleted.';
         },
         async export() {
-            const url = URL.createObjectURL(new Blob([storage.read(list.value)],
-                { type: 'application/octet-stream' }));
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = list.value;
-            link.click();
-            setTimeout(() => URL.revokeObjectURL(url), 30000);
+            downloadSave(list.value, storage.read(list.value));
         },
         async import() {
             const selected = file.files[0];

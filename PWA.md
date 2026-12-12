@@ -2,10 +2,10 @@
 
 ## Install and play
 
-Open [Serf City Mobile v0.4 Staging](https://serf-city-mobile-v04-staging.bestearth130.chatgpt.site/)
+Open [Serf City Mobile v0.4 production](https://gatorguy2000.github.io/freeserf-tizen/)
 directly in Safari on iPhone or iPad. It is public and requires no sign-in.
 Tap **Share** → **Add to Home Screen**. Turn on **Open as Web App** if the
-option appears, then tap **Add**. Launch **Serf City Test** using the castle
+option appears, then tap **Add**. Launch **Serf City** using the castle
 icon. In standalone mode the app
 uses the available viewport and safe-area insets without Safari's navigation
 bars. **Expand** is available where the platform exposes element fullscreen;
@@ -74,19 +74,19 @@ Run `node --test tests/web-*.test.cjs` for manifest, icon, gesture, layout
 and save-manager checks. Use the project CMake test configuration and
 `ctest --test-dir <build-directory> --output-on-failure` for native tests.
 
-After packaging as described in [HOSTING.md](HOSTING.md), run the optional
-Playwright integration tests from the repository root:
+The offline integration test uses the packaged application. The ordinary save
+and keyboard harness exercises the raw browser build, including simulated
+standalone mode on WebKit. Run from the repository root.
 
 ```sh
-python3 tests/test_save_browser.py --browser chromium --web-root staging --subpath freeserf-tizen/
-python3 tests/test_save_browser.py --browser webkit --web-root staging --subpath freeserf-tizen/ --standalone
+python3 scripts/package-pages.py --staging staging/freeserf-tizen
+python3 tests/test_offline_browser.py staging/freeserf-tizen
+python3 tests/test_save_browser.py --browser webkit --standalone
 ```
 
-The browser harness starts the rebuilt SDL/Wasm engine with synthetic
-data and exercises saves, keyboard input, resize, scale selection,
-map zoom and visibility transitions. The standalone flag simulates iOS
-display-mode detection on desktop. Use the physical checklist to verify
-installation, OS suspension, actual safe areas and private-data gameplay.
+The tests start the SDL/Wasm engine with synthetic data. Use the physical
+checklist to verify installation, OS suspension, actual safe areas and
+private-data gameplay.
 
 ## Physical acceptance checklist
 
@@ -108,28 +108,7 @@ installation, OS suspension, actual safe areas and private-data gameplay.
 - [ ] Reopen in browser mode and verify private import and gameplay. Repeat
   on iPad, and verify browser mode on Silk, Windows Chromium and Firefox.
 
-## Proposed v0.5 offline architecture
+## v0.5 offline follow-up
 
-Register a scoped service worker only for the repository app. Publish a
-versioned inventory with digests for the shell, JS and Wasm. Populate a new
-cache completely before activation, and keep the prior complete version
-until the replacement is healthy. Pin each running page to one complete
-build so a reload cannot mix JS and Wasm. Offer an update after the current
-session can save, rather than forcing a worker takeover during play.
-
-Store the private original file in a separate local IndexedDB store after
-explicit opt-in. Validate it locally on first import and after recovery.
-Keep existing named saves and autosave in the existing filesystem database,
-independent of the shell cache and the original file. Expose storage usage
-and export; use quota estimates and request persistent storage when the
-API and platform permit. Handle denied persistence, private browsing and
-eviction by explaining what is missing and offering local re-import or
-re-download over HTTPS. Never fetch or upload original game data to host it.
-
-An offline start should verify a complete shell and locally available
-game data, then populate the virtual filesystem and start the engine.
-If an update fails to populate, retain the installed version. On rollback,
-serve the prior complete manifest and shell under the same stable identity.
-Keep save serialization readable across supported versions and preserve
-exports as recovery. Validate on a physical phone in airplane mode before
-accepting v0.5.
+See [OFFLINE.md](OFFLINE.md) for the implemented offline architecture,
+public staging, platform limitations and physical acceptance checklist.

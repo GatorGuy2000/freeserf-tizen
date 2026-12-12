@@ -3,7 +3,9 @@
 """Package a committed FreeSerf browser build for static HTTPS hosting."""
 
 import argparse
+import base64
 import json
+import hashlib
 from pathlib import Path
 import subprocess
 
@@ -11,13 +13,14 @@ ROOT = Path(__file__).resolve().parent.parent
 WEB_FILES = (
     "index.html", "FreeSerf.js", "FreeSerf.wasm", "launcher.js",
     "mobile-controls.js", "mobile.css", "save-manager.js", "pwa.js",
-    "manifest.webmanifest", "icons/apple-touch.png", "icons/favicon.png",
+    "manifest.webmanifest", "offline.js", "private-data.js", "icons/apple-touch.png", "icons/favicon.png",
     "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png",
 )
 SOURCE_FILES = (
     "COPYING", "CMakeLists.txt", "build-wasm.ps1", "README.md",
     "HOSTING.md", "RELEASE-ACCEPTANCE.md", "MOBILE-TESTING.md",
-    "scripts/package-pages.py", "scripts/draw-pwa-icons.py", "PWA.md",
+    "scripts/package-pages.py", "scripts/draw-pwa-icons.py", "PWA.md", "OFFLINE.md",
+    "web/sw.js",
 )
 SOURCE_SUFFIXES = {
     "src": {".cc", ".h", ".in", ".txt"},
@@ -52,6 +55,10 @@ def main():
     args = parser.parse_args()
     commit = git("rev-parse", "--verify", "--end-of-options", args.revision + "^{commit}").decode().strip()
     args.output.mkdir(parents=True)
+    inventory = []
+    def integrity(name):
+        digest = hashlib.sha256(git("show", f"{commit}:web/{name}")).digest()
+        return b"sha256-" + base64.b64encode(digest)
     for name in WEB_FILES:
         data = git("show", f"{commit}:web/{name}")
         if name == "index.html":
@@ -62,21 +69,34 @@ def main():
                      '· <a href="COPYING">GPL-3.0 license</a>')
             data = data.replace(b"<body>", b"<body data-hosted>", 1)
             data = data.replace(marker, links.encode("utf-8"))
+            data = data.replace(b"</head>",
+                                b'    <meta name="wasm-integrity" content="' +
+                                integrity("FreeSerf.wasm") + b'">\n</head>', 1)
+            for script in (name for name in WEB_FILES if name.endswith(".js")):
+                source = b'src="' + script.encode() + b'"'
+                data = data.replace(source, source + b' integrity="' + integrity(script) + b'"', 1)
             if args.staging:
                 data = data.replace(b"<title>Serf City Mobile</title>",
-                                    b"<title>Serf City Mobile v0.4 Staging</title>")
+                                    b"<title>Serf City Mobile v0.5 Staging</title>")
                 data = data.replace(b'name="apple-mobile-web-app-title" content="Serf City"',
                                     b'name="apple-mobile-web-app-title" content="Serf City Test"')
-                data = data.replace("FreeSerf · v0.4".encode(),
-                                    "FreeSerf · v0.4 · Staging".encode())
+                data = data.replace("FreeSerf · v0.5".encode(),
+                                    "FreeSerf · v0.5 · Staging".encode())
         elif name == "manifest.webmanifest" and args.staging:
             manifest = json.loads(data)
-            manifest["name"] = "Serf City Mobile v0.4 Staging"
+            manifest["name"] = "Serf City Mobile v0.5 Staging"
             manifest["short_name"] = "Serf City Test"
             data = (json.dumps(manifest, indent=2) + "\n").encode()
         target = args.output / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
+        inventory.append({"path": name, "size": len(data),
+                          "hash": hashlib.sha256(data).hexdigest()})
+    inventory_json = json.dumps(inventory, separators=(",", ":"))
+    release = {"id": hashlib.sha256(inventory_json.encode()).hexdigest(), "files": inventory}
+    worker = git("show", f"{commit}:web/sw.js")
+    (args.output / "sw.js").write_bytes(
+        ("const RELEASE = " + json.dumps(release, separators=(",", ":")) + ";\n").encode() + worker)
     (args.output / "COPYING").write_bytes(git("show", f"{commit}:COPYING"))
     (args.output / "source-revision.txt").write_text(commit + "\n", encoding="utf-8")
     (args.output / "source.zip").write_bytes(git(
