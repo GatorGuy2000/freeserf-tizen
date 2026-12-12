@@ -38,7 +38,7 @@ DataSourceLegacy::~DataSourceLegacy() {
 bool
 DataSourceLegacy::load_animation_table(PBuffer data) {
   // The serf animation table is stored in big endian order in the data file.
-  data->set_endianess(Buffer::EndianessBig);
+
 
   // * Starts with 200 uint32s that are offsets from the start
   // of this table to an animation table (one for each animation).
@@ -48,14 +48,16 @@ DataSourceLegacy::load_animation_table(PBuffer data) {
   // Second byte is a signed horizontal sprite offset.
   // Third byte is a signed vertical offset.
 
-  if (data == nullptr) {
+  if (!data || data->get_size() < 200 * sizeof(uint32_t)) {
     return false;
   }
+  data->set_endianess(Buffer::EndianessBig);
   uint32_t *animation_block = reinterpret_cast<uint32_t*>(data->get_data());
 
   // Endianess convert from big endian.
   for (size_t i = 0; i < 200; i++) {
     animation_block[i] = betoh(animation_block[i]);
+    if (animation_block[i] > data->get_size()) return false;
   }
 
   size_t sizes[200];

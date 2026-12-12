@@ -6,6 +6,7 @@ import argparse
 import base64
 import json
 import hashlib
+import shutil
 from pathlib import Path
 import subprocess
 
@@ -20,7 +21,7 @@ SOURCE_FILES = (
     "COPYING", "CMakeLists.txt", "build-wasm.ps1", "README.md",
     "HOSTING.md", "RELEASE-ACCEPTANCE.md", "MOBILE-TESTING.md",
     "scripts/package-pages.py", "scripts/draw-pwa-icons.py", "PWA.md", "OFFLINE.md",
-    "web/sw.js",
+    "web/sw.js", "web/recover.html", "web/legacy-staging-shell.json",
 )
 SOURCE_SUFFIXES = {
     "src": {".cc", ".h", ".in", ".txt"},
@@ -56,6 +57,7 @@ def main():
     commit = git("rev-parse", "--verify", "--end-of-options", args.revision + "^{commit}").decode().strip()
     args.output.mkdir(parents=True)
     inventory = []
+    asset_root = "releases/" + commit + ("-staging/" if args.staging else "/")
     def integrity(name):
         digest = hashlib.sha256(git("show", f"{commit}:web/{name}")).digest()
         return b"sha256-" + base64.b64encode(digest)
@@ -71,32 +73,68 @@ def main():
             data = data.replace(marker, links.encode("utf-8"))
             data = data.replace(b"</head>",
                                 b'    <meta name="wasm-integrity" content="' +
-                                integrity("FreeSerf.wasm") + b'">\n</head>', 1)
+                                integrity("FreeSerf.wasm") + b'">\n' +
+                                b'    <meta name="application-revision" content="' +
+                                commit.encode() + b'">\n' +
+                                b'    <meta name="application-assets" content="' +
+                                asset_root.encode() + b'">\n</head>', 1)
             for script in (name for name in WEB_FILES if name.endswith(".js")):
                 source = b'src="' + script.encode() + b'"'
-                data = data.replace(source, source + b' integrity="' + integrity(script) + b'"', 1)
+                versioned = b'src="' + asset_root.encode() + script.encode() + b'"'
+                data = data.replace(source, versioned + b' integrity="' + integrity(script) + b'"', 1)
+            data = data.replace(b'href="mobile.css"',
+                                b'href="' + asset_root.encode() + b'mobile.css"', 1)
             if args.staging:
                 data = data.replace(b"<title>Serf City Mobile</title>",
-                                    b"<title>Serf City Mobile v0.5 Staging</title>")
+                                    b"<title>Serf City Mobile v0.5.1 Staging</title>")
                 data = data.replace(b'name="apple-mobile-web-app-title" content="Serf City"',
                                     b'name="apple-mobile-web-app-title" content="Serf City Test"')
-                data = data.replace("FreeSerf · v0.5".encode(),
-                                    "FreeSerf · v0.5 · Staging".encode())
+                data = data.replace("FreeSerf · v0.5.1".encode(),
+                                    "FreeSerf · v0.5.1 · Staging".encode())
         elif name == "manifest.webmanifest" and args.staging:
             manifest = json.loads(data)
-            manifest["name"] = "Serf City Mobile v0.5 Staging"
+            manifest["name"] = "Serf City Mobile v0.5.1 Staging"
             manifest["short_name"] = "Serf City Test"
             data = (json.dumps(manifest, indent=2) + "\n").encode()
         target = args.output / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
-        inventory.append({"path": name, "size": len(data),
-                          "hash": hashlib.sha256(data).hexdigest()})
+        entry = {"path": name, "size": len(data), "hash": hashlib.sha256(data).hexdigest()}
+        if name == "index.html":
+            # Serve verified launcher bytes through a non-HTML URL. The public
+            # index still supports normal navigation before a worker is active.
+            entry["download"] = "launcher.bin"
+        inventory.append(entry)
     inventory_json = json.dumps(inventory, separators=(",", ":"))
-    release = {"id": hashlib.sha256(inventory_json.encode()).hexdigest(), "files": inventory}
+    release = {"id": hashlib.sha256(inventory_json.encode()).hexdigest(),
+               "revision": commit, "assetRoot": asset_root, "files": inventory}
+    # An installing worker must not depend on mutable deployment aliases.
+    # Use ordinary paths since hosting proxies can block cache-busting queries.
+    immutable = args.output / asset_root
+    for name in WEB_FILES:
+        target = immutable / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(args.output / name, target)
+    shutil.copyfile(args.output / "index.html", immutable / "launcher.bin")
+    legacy = (json.loads(git("show", f"{commit}:web/legacy-staging-shell.json"))
+              if args.staging else None)
+    template = git("show", f"{commit}:web/recover.html").decode()
+    def recovery_page(scope, previous):
+        config = {**release, "scope": scope, "previous": previous}
+        return template.replace("__RELEASE__", json.dumps(config, separators=(",", ":")))
+
+    recovery = args.output / "recover"
+    recovery.mkdir()
+    (recovery / "index.html").write_text(recovery_page("../", False), encoding="utf-8")
     worker = git("show", f"{commit}:web/sw.js")
-    (args.output / "sw.js").write_bytes(
-        ("const RELEASE = " + json.dumps(release, separators=(",", ":")) + ";\n").encode() + worker)
+    worker_bytes = (
+        ("const RELEASE = " + json.dumps(release, separators=(",", ":")) + ";\n").encode() +
+        ("const LEGACY = " + json.dumps(legacy, separators=(",", ":")) + ";\n").encode() +
+        ("const RECOVERY_PAGE = " + json.dumps(recovery_page("./", legacy is not None)) + ";\n").encode() +
+        worker
+    )
+    (args.output / "sw.js").write_bytes(worker_bytes)
+    (args.output / "recovery-worker.js").write_bytes(worker_bytes)
     (args.output / "COPYING").write_bytes(git("show", f"{commit}:COPYING"))
     (args.output / "source-revision.txt").write_text(commit + "\n", encoding="utf-8")
     (args.output / "source.zip").write_bytes(git(

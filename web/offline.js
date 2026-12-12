@@ -3,9 +3,18 @@
 async function createReleaseEngine(options) {
     const integrity = document.querySelector('meta[name="wasm-integrity"]')?.content;
     if (!integrity) return FreeSerf(options);
-    const response = await fetch('FreeSerf.wasm', { integrity });
+    const assets = document.querySelector('meta[name="application-assets"]')?.content ?? '';
+    const response = await fetch(assets + 'FreeSerf.wasm', { integrity });
     if (!response.ok) throw new Error('The application engine is unavailable.');
-    return FreeSerf({ ...options, wasmBinary: new Uint8Array(await response.arrayBuffer()) });
+    const module = await WebAssembly.compile(await response.arrayBuffer());
+    return FreeSerf({
+        ...options,
+        instantiateWasm(imports, receive) {
+            const instance = new WebAssembly.Instance(module, imports);
+            receive(instance, module);
+            return instance.exports;
+        }
+    });
 }
 
 function setupOfflineLauncher(panel) {
@@ -15,6 +24,8 @@ function setupOfflineLauncher(panel) {
     const check = panel.querySelector('#offlineCheck');
     const update = panel.querySelector('#offlineUpdate');
     const refresh = panel.querySelector('#offlineReload');
+    const diagnostics = panel.querySelector('#offlineDiagnostics');
+    const revision = document.querySelector('meta[name="application-revision"]')?.content;
     let registration;
     let gameStarting = false;
 
@@ -73,6 +84,30 @@ function setupOfflineLauncher(panel) {
         }
     }
 
+    function showDiagnostics(report) {
+        const installed = revision ? 'Launcher ' + revision.slice(0, 12) + '.' : '';
+        if (!report) {
+            diagnostics.textContent = installed || 'No packaged revision.';
+            return;
+        }
+        const update = report.revision ? 'Release ' + report.revision.slice(0, 12) + '.' : '';
+        const progress = Number.isInteger(report.verified) ?
+            report.verified + '/' + report.total + ' resources verified.' : '';
+        const failure = [report.file, report.http ? 'HTTP ' + report.http : '',
+            report.message].filter(Boolean).join(' · ');
+        diagnostics.textContent = [installed, update, report.stage + '.', progress, failure]
+            .filter(Boolean).join(' ');
+    }
+
+    async function loadDiagnostics() {
+        try {
+            const scope = registration?.scope ?? new URL('./', location.href).href;
+            const cache = await caches.open('serf-city-update:' + scope);
+            const result = await cache.match(new URL('.update-status', scope).href);
+            if (result) showDiagnostics(await result.json());
+        } catch {}
+    }
+
     function showUpdate() {
         update.hidden = !registration?.waiting;
         panel.querySelector('#offlineUpdateStatus').textContent = registration?.waiting
@@ -81,8 +116,10 @@ function setupOfflineLauncher(panel) {
 
     function watch(worker) {
         const stateChange = () => {
-            if (worker.state === 'installing') set('shell', state.shell,
-                state.shell ? 'Current application cache verified.' : 'Downloading application files.');
+            if (worker.state === 'installing') {
+                panel.querySelector('#offlineUpdateStatus').textContent = 'Downloading and verifying update.';
+                set('shell', state.shell, state.shell ? 'Current application cache verified.' : 'Downloading application files.');
+            }
             if (worker.state === 'installed' || worker.state === 'activated') {
                 showUpdate();
                 if (!navigator.serviceWorker.controller && worker.state === 'activated') {
@@ -91,7 +128,8 @@ function setupOfflineLauncher(panel) {
                 }
             } else if (worker.state === 'redundant') {
                 panel.querySelector('#offlineUpdateStatus').textContent =
-                    'Download did not complete. Reconnect and check again.';
+                    'Download did not complete. See the update diagnostics and try again.';
+                loadDiagnostics();
             }
         };
         worker.addEventListener('statechange', stateChange);
@@ -106,6 +144,7 @@ function setupOfflineLauncher(panel) {
     async function initialize() {
         showNetwork();
         showEstimate();
+        showDiagnostics();
         if (!document.body.hasAttribute('data-hosted') || !navigator.serviceWorker) {
             set('shell', false, 'Install the hosted HTTPS build to prepare for offline play.');
             check.disabled = true;
@@ -117,11 +156,15 @@ function setupOfflineLauncher(panel) {
         try {
             registration = await navigator.serviceWorker.getRegistration() ||
                 await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
+            navigator.serviceWorker.addEventListener('message', event => {
+                if (event.data?.offlineUpdate) showDiagnostics(event.data.offlineUpdate);
+            });
+            loadDiagnostics();
             registration.addEventListener('updatefound', () => {
                 if (registration.installing) watch(registration.installing);
             });
-            if (registration.installing) watch(registration.installing);
             showUpdate();
+            if (registration.installing) watch(registration.installing);
             if (!navigator.serviceWorker.controller) await verify();
         } catch {
             if (!navigator.serviceWorker.controller) {

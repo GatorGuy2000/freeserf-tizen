@@ -107,3 +107,81 @@ Fire Silk result covers browser gameplay in v0.4. Silk standalone installation,
 offline reliability and persistent storage availability depend on the device
 and remain unverified. Desktop browsers can play offline in a normal tab if
 service workers, Cache Storage and IndexedDB are enabled.
+
+## v0.5.1 corrective update
+
+The v0.5 import copied the file directly to FreeSerf for manual play.
+Selecting persistent storage first ran a separate JavaScript parser. For a
+raw DOS archive that parser read the entry count at byte zero. The native
+loader had already consumed the four-byte prefix while testing for TPWM, so
+it read the count at byte four. The old synthetic fixture put its count at
+byte zero and bypassed native archive loading. A corrected synthetic fixture
+reproduces the mismatch. The owner's History Edition file stayed private, so
+its individual bytes were not inspected here.
+
+Both import modes now use FreeSerf's DOS archive loader before handing off
+the original bytes. The engine checks raw and TPWM archives without starting
+a game or altering its live data. A private copy is optional and is accepted
+only after IndexedDB returns identical bytes and commits the write. The app
+rechecks the stored digest and engine compatibility on launch. The same
+database and key are used for older v0.5 records.
+
+### Update the existing iPhone installation
+
+Keep the existing **Serf City Test** icon. While connected, save or export
+any in-progress settlement, then fully close gameplay and reopen the
+launcher from that icon. Open **Application and storage** and tap **Check
+files and updates**. When it reports **Update downloaded and verified**,
+tap **Install verified update** and confirm. Close other stage windows if
+prompted. The launcher reloads and shows **v0.5.1**. If the update activated
+while the app was closed, the new version is already shown.
+
+### Physical corrective checklist
+
+- [ ] The existing app detects and installs the verified update. The launcher shows v0.5.1.
+- [ ] The application cache is verified and your existing saves are listed.
+- [ ] With **Keep the selected original file on this device for offline play** unchecked, manually choose your original SPAE.PA and verify the game starts.
+- [ ] Close the app and reopen it. Check the offline option and choose the **same** SPAE.PA. Confirm the private file and offline readiness both show as verified.
+- [ ] Turn on Airplane Mode and verify Wi-Fi and cellular are off. Close and reopen the app, start the game without selecting SPAE.PA, and load a prior settlement.
+- [ ] Restart the iPhone while still offline, then reopen the app and load the save again.
+- [ ] Continue the full offline checklist above after the correction passes.
+
+
+### Recover a v0.5 installation that cannot download its update
+
+Keep the existing Serf City Test icon. Close other staging windows and leave
+the game at its launcher while online. Tap **Check files and updates** and
+then **Install verified update**. If the older launcher opens **Serf City
+Test update recovery**, tap **Verify and install v0.5.1** and keep that
+screen open. This downloads and verifies the new release while the app is
+in the foreground. If interrupted, it offers a retry and can reopen the
+previous verified launcher. The old cache, saves and original data stay
+available in their own stores.
+
+For a stuck desktop browser, open
+[the recovery page](https://serf-city-mobile-v04-staging.bestearth130.chatgpt.site/recover/)
+in the same regular browser profile that contains your saves. Close other
+staging tabs before starting. The old worker does not intercept this
+dedicated path. On iPhone, use recovery inside the existing Home Screen
+app because opening the link in Safari may use a separate storage container.
+
+Once the new launcher opens, confirm the v0.5.1 label, a verified application
+cache and your existing save list. Resume the physical corrective checklist.
+If recovery stops, the message includes the resource and failure stage. Keep
+the installed app and all browser data in place.
+
+
+### If recovery reported an index.html file-length mismatch
+
+The recovery build downloads the launcher as a binary artifact, then
+checks its actual byte length and SHA-256 before storing it as HTML.
+The public launcher and the verified artifact contain the same bytes.
+The previous verified launcher remains available while recovery is
+incomplete.
+
+On the existing iPhone installation, tap **Open the verified previous
+launcher** on the old recovery screen. Use **Check files and updates**
+and **Install verified update**. Then close the app and reopen it using
+the same Home Screen icon. Tap **Verify and install v0.5.1** on the new
+recovery screen. If it stops, tap **Copy diagnostic report** and share
+the copied text. The report contains public release and response details.

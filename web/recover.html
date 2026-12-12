@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Serf City Test update recovery</title>
+<style>
+body { margin: 1.5rem auto; padding: 0 1rem; max-width: 36rem; font: 1rem/1.5 system-ui, sans-serif; color: #f1f4ef; background: #14181f }
+button, a { font: inherit; padding: .55rem; }
+button { margin-bottom: .5rem; }
+a { color: #b9deb1; }
+textarea { box-sizing: border-box; width: 100%; font: .9rem/1.4 monospace; }
+#recoveryStatus { overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<h1>Serf City Test update recovery</h1>
+<p>Stay online and close other Serf City Test windows first. This checks and replaces application files. Your saves and stored original game data stay on this device.</p>
+<button id="repair" type="button">Verify and install v0.5.1</button>
+<p id="recoveryStatus" role="status"></p>
+<details id="recoveryDiagnostics" hidden>
+    <summary>Verification details</summary>
+    <label for="diagnosticReport">Local diagnostic report</label>
+    <textarea id="diagnosticReport" rows="12" readonly></textarea>
+    <button id="copyReport" type="button">Copy diagnostic report</button>
+    <span id="copyStatus" role="status"></span>
+</details>
+<p><a id="previous" hidden>Open the verified previous launcher</a></p>
+<script id="release" type="application/json">__RELEASE__</script>
+<script>
+(() => {
+    const release = JSON.parse(document.getElementById('release').textContent);
+    const scope = new URL(release.scope, location.href);
+    const bundle = new URL(release.assetRoot, scope);
+    const targetWorker = new URL('recovery-worker.js', scope).href;
+    const marker = new URL('.offline-complete', scope).href;
+    const button = document.getElementById('repair');
+    const status = document.getElementById('recoveryStatus');
+    const previous = document.getElementById('previous');
+    status.textContent = 'Target revision ' + release.revision.slice(0, 12) + '. Ready to check the update.';
+    let verified = 0;
+    let resource = '';
+    let diagnostic;
+    const details = document.getElementById('recoveryDiagnostics');
+    const report = document.getElementById('diagnosticReport');
+    const copyStatus = document.getElementById('copyStatus');
+
+    function publicURL(value) {
+        if (!value) return null;
+        const url = new URL(value);
+        return url.origin + url.pathname;
+    }
+
+    document.getElementById('copyReport').addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(report.value);
+            copyStatus.textContent = 'Report copied.';
+        } catch {
+            report.focus();
+            report.select();
+            report.setSelectionRange(0, report.value.length);
+            copyStatus.textContent = 'Report selected. Use Copy from your device’s menu.';
+        }
+    });
+
+    previous.href = new URL('previous/', scope);
+    previous.hidden = !release.previous;
+    const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+    async function prepare() {
+        const cache = await caches.open('serf-city-shell:' + scope.href + release.id);
+        for (const file of release.files) {
+            resource = file.path;
+            status.textContent = 'Release ' + release.revision.slice(0, 12) + ' · ' +
+                verified + '/' + release.files.length + ' checked · ' + resource;
+            const url = new URL(file.download || file.path, bundle);
+            diagnostic = {
+                revision: release.revision, resource, verified, total: release.files.length,
+                stage: 'fetch', requestedURL: publicURL(url.href), expectedBytes: file.size,
+                expectedSHA256: file.hash,
+                controllingWorker: publicURL(navigator.serviceWorker?.controller?.scriptURL)
+            };
+            const response = await fetch(url, { cache: 'no-store', redirect: 'manual',
+                headers: { 'X-Serf-Recovery': '1' } });
+            diagnostic.stage = 'response';
+            diagnostic.finalURL = publicURL(response.url);
+            diagnostic.httpStatus = response.status;
+            diagnostic.responseType = response.type;
+            diagnostic.redirected = response.redirected || response.type === 'opaqueredirect';
+            diagnostic.headers = Object.fromEntries([
+                'Content-Type', 'Content-Encoding', 'Content-Length', 'Cache-Control',
+                'Age', 'ETag', 'Vary', 'CF-Cache-Status', 'CF-Ray'
+            ].map(name => [name, response.headers.get(name)]));
+            if (diagnostic.redirected) throw new Error('Unexpected redirect');
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            const type = diagnostic.headers['Content-Type'];
+            if (file.path.endsWith('.wasm') && type?.split(';')[0].trim() !== 'application/wasm') {
+                throw new Error('Unexpected WebAssembly content type');
+            }
+            diagnostic.stage = 'read body';
+            const bytes = await response.arrayBuffer();
+            diagnostic.actualBytes = bytes.byteLength;
+            diagnostic.stage = 'verify bytes';
+            const digest = await crypto.subtle.digest('SHA-256', bytes);
+            const hash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+            diagnostic.actualSHA256 = hash;
+            // workerStart is a dispatch hint, not proof that a worker supplied the response.
+            const timing = performance.getEntriesByName(url.href, 'resource').at(-1);
+            if (timing) diagnostic.serviceWorkerDispatch = timing.workerStart > 0;
+            if (bytes.byteLength !== file.size) {
+                throw new Error('File length mismatch: expected ' + file.size + ', received ' + bytes.byteLength + ' bytes');
+            }
+            if (hash !== file.hash) throw new Error('SHA-256 does not match this release');
+            diagnostic.stage = 'write verified resource';
+            await cache.put(new URL(file.path, scope), new Response(bytes, { headers: {
+                'Content-Type': file.path === 'index.html' ? 'text/html; charset=utf-8' :
+                    type || 'application/octet-stream'
+            } }));
+            verified++;
+        }
+        resource = '';
+        await cache.put(marker, new Response(String(Date.now())));
+    }
+
+    function ask(worker, command, timeout = 3000) {
+        if (!worker) return Promise.resolve({});
+        return new Promise((resolve, reject) => {
+            const channel = new MessageChannel();
+            const timer = setTimeout(() => { channel.port1.close(); resolve({}); }, timeout);
+            channel.port1.onmessage = event => {
+                clearTimeout(timer);
+                channel.port1.close();
+                resolve(event.data);
+            };
+            try {
+                worker.postMessage(command, [channel.port2]);
+            } catch (error) {
+                clearTimeout(timer);
+                channel.port1.close();
+                reject(error);
+            }
+        });
+    }
+
+    async function activate() {
+        const current = await ask(navigator.serviceWorker.controller, 'recovery-revision');
+        if (current.revision === release.revision) return;
+        const registration = await navigator.serviceWorker.register(targetWorker,
+            { scope: scope.href, updateViaCache: 'none' });
+        for (let attempt = 0; attempt < 60; attempt++) {
+            // The launcher may have been closed while its worker activated.
+            const active = await ask(registration.active, 'recovery-revision', 250);
+            if (active.revision === release.revision && registration.active.state === 'activated') return;
+            const waiting = registration.waiting;
+            if (waiting?.scriptURL === targetWorker) {
+                const pending = await ask(waiting, 'recovery-revision');
+                if (pending.revision !== release.revision) {
+                    throw new Error('The server is offering a different revision. Reload this page to get its recovery instructions');
+                }
+                const result = await ask(waiting, 'apply-update', 12000);
+                if (result.blocked) throw new Error('Close the other Serf City windows and retry');
+                if (!result.applied) throw new Error('The verified worker did not activate');
+            }
+            await delay(250);
+        }
+        throw new Error('The replacement worker did not finish activating');
+    }
+
+    button.addEventListener('click', async () => {
+        button.disabled = true;
+        verified = 0;
+        diagnostic = { revision: release.revision, stage: 'open cache' };
+        details.hidden = true;
+        copyStatus.textContent = '';
+        try {
+            await prepare();
+            diagnostic = { revision: release.revision, verified, total: release.files.length, stage: 'activate' };
+            status.textContent = verified + '/' + release.files.length + ' verified. Activating the launcher…';
+            await activate();
+            location.replace(scope.href);
+        } catch (error) {
+            status.textContent = verified + '/' + release.files.length + ' verified. ' +
+                (resource ? resource + ' · ' : '') + error.message + '. Your game data has been retained.';
+            report.value = JSON.stringify({ ...diagnostic, error: error.message }, null, 2);
+            details.hidden = false;
+            details.open = true;
+            button.disabled = false;
+        }
+    });
+})();
+</script>
+</body>
+</html>

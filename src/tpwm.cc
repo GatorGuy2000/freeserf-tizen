@@ -41,29 +41,39 @@ UnpackerTPWM::UnpackerTPWM(PBuffer _buffer) : Convertor(_buffer) {
 PBuffer
 UnpackerTPWM::convert() {
   size_t res_size = buffer->pop<uint16_t>();
-  PMutableBuffer result = std::make_shared<MutableBuffer>(Buffer::EndianessBig);
+  PMutableBuffer result = std::make_shared<MutableBuffer>(res_size, Buffer::EndianessBig);
 
-  try {
-    while (buffer->readable()) {
-      size_t flag = buffer->pop<uint8_t>();
-      for (int i = 0 ; i < 8 ; i++) {
-        flag <<= 1;
-        if (flag & ~0xFF) {
-          flag &= 0xFF;
-          size_t temp = buffer->pop<uint8_t>();
-          size_t stamp_size = (temp & 0x0F) + 3;
-          size_t stamp_offset = buffer->pop<uint8_t>();
-          stamp_offset |= ((temp << 4) & 0x0F00);
-          PBuffer stamp = result->get_subbuffer(result->get_size() -
-                                                stamp_offset, stamp_size);
-          result->push(stamp);
-        } else {
-          result->push<uint8_t>(buffer->pop<uint8_t>());
+  size_t remaining = buffer->get_size() - 6;
+  auto next_byte = [&]() {
+    if (remaining == 0) {
+      throw ExceptionFreeserf("TPWM source data corrupted");
+    }
+    --remaining;
+    return buffer->pop<uint8_t>();
+  };
+
+  while (remaining != 0) {
+    uint8_t flags = next_byte();
+    for (int bit = 0x80; bit != 0; bit >>= 1) {
+      const size_t written = result->get_size();
+      if (flags & bit) {
+        const size_t code = next_byte();
+        const size_t length = (code & 0x0F) + 3;
+        const size_t distance = ((code << 4) & 0x0F00) | next_byte();
+        if (distance == 0 || distance > written || length > res_size - written) {
+          throw ExceptionFreeserf("TPWM source data corrupted");
         }
+        const auto *output = static_cast<const uint8_t*>(result->get_data());
+        for (size_t i = 0; i < length; ++i) {
+          result->push<uint8_t>(output[written - distance + i]);
+        }
+      } else {
+        if (written == res_size) {
+          throw ExceptionFreeserf("TPWM source data corrupted");
+        }
+        result->push<uint8_t>(next_byte());
       }
     }
-  } catch (...) {
-    throw ExceptionFreeserf("TPWM source data corrupted");
   }
 
   if (result->get_size() != res_size) {
