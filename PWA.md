@@ -74,19 +74,19 @@ Run `node --test tests/web-*.test.cjs` for manifest, icon, gesture, layout
 and save-manager checks. Use the project CMake test configuration and
 `ctest --test-dir <build-directory> --output-on-failure` for native tests.
 
-After packaging as described in [HOSTING.md](HOSTING.md), run the optional
-Playwright integration tests from the repository root:
+The offline integration test uses the packaged application. The ordinary save
+and keyboard harness exercises the raw browser build, including simulated
+standalone mode on WebKit. Run from the repository root.
 
 ```sh
-python3 tests/test_save_browser.py --browser chromium --web-root staging --subpath freeserf-tizen/
-python3 tests/test_save_browser.py --browser webkit --web-root staging --subpath freeserf-tizen/ --standalone
+python3 scripts/package-pages.py --staging staging/freeserf-tizen
+python3 tests/test_offline_browser.py staging/freeserf-tizen
+python3 tests/test_save_browser.py --browser webkit --standalone
 ```
 
-The browser harness starts the rebuilt SDL/Wasm engine with synthetic
-data and exercises saves, keyboard input, resize, scale selection,
-map zoom and visibility transitions. The standalone flag simulates iOS
-display-mode detection on desktop. Use the physical checklist to verify
-installation, OS suspension, actual safe areas and private-data gameplay.
+The tests start the SDL/Wasm engine with synthetic data. Use the physical
+checklist to verify installation, OS suspension, actual safe areas and
+private-data gameplay.
 
 ## Physical acceptance checklist
 

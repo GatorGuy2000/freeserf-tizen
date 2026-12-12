@@ -45,6 +45,11 @@ class Handler(SimpleHTTPRequestHandler):
         if self.server.cut or (self.server.interrupt and self.path.endswith('FreeSerf.wasm')):
             self.close_connection = True
             return
+        if self.path == '/freeserf-tizen/index.html':
+            self.send_response(307)
+            self.send_header('Location', '/freeserf-tizen/')
+            self.end_headers()
+            return
         super().do_GET()
 
     def log_message(self, *args):

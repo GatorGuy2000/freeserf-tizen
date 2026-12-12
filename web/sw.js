@@ -27,7 +27,8 @@ async function cacheStatus(cache) {
 }
 
 async function download(url, file) {
-    const response = await fetch(url, { cache: 'no-store', redirect: 'error' });
+    // Static hosts may redirect index.html to the canonical directory URL.
+    const response = await fetch(url === indexURL ? scope : url, { cache: 'no-store', redirect: 'error' });
     if (!(await matches(response, file))) throw new Error('Invalid offline resource: ' + file.path);
     return response;
 }
