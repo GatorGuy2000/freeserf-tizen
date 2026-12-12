@@ -74,11 +74,11 @@ def recover(play, browser, mode, profile, address, server, app, candidate):
     assert page.evaluate("""async () => (await caches.keys())
         .some(name => name.startsWith('serf-city-shell:'))""")
     if mode == "foreground":
-        context.set_offline(True)
+        server.cut = True
         page.get_by_role("link", name="Open the verified previous launcher").click()
         expect(page.locator(".subtitle")).to_contain_text("v0.5 · Staging")
         expect(page.locator("#offlineBackupFile option")).to_contain_text("Before recovery.save")
-        context.set_offline(False)
+        server.cut = False
         page.goto(address)
     button = page.get_by_role("button", name="Verify and install v0.5.1")
     button.click()
@@ -93,8 +93,16 @@ def recover(play, browser, mode, profile, address, server, app, candidate):
     page.locator("#fileInput").set_input_files(FIXTURE)
     expect_ready(page)
     assert_stored(page, FIXTURE)
-    context.set_offline(True)
+    server.cut = True
     page.reload()
+    assert page.evaluate("""async () => {
+        try {
+            await fetch('unavailable.txt', {cache:'no-store'});
+            return false;
+        } catch {
+            return true;
+        }
+    }""")
     expect_ready(page)
     start(page)
     context.close()
