@@ -66,6 +66,7 @@
         fs.mkdirTree(path);
         let mounted = false;
         let writable = false;
+        let blockedByWindow = false;
         try {
             fs.mount(fs.filesystems.IDBFS, {}, path);
             mounted = true;
@@ -82,6 +83,7 @@
                     }).catch(reject);
                 });
             }
+            blockedByWindow = !writable;
             await new Promise((resolve, reject) => {
                 fs.syncfs(true, error => error ? reject(error) : resolve());
             });
@@ -105,7 +107,8 @@
             }
         });
         offline.set('saves', writable, writable ? 'Available · ' + saves.length + ' files · ' +
-            offline.quantity(bytes) : 'Writing unavailable. Close other game windows or check device storage.');
+            offline.quantity(bytes) : blockedByWindow ? 'Another Serf City window is using your saves. Close it and reload.'
+                : 'Save storage could not be opened. Check this browser’s storage settings.');
     }
 
     start.addEventListener('click', () => {

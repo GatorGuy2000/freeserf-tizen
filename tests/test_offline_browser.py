@@ -134,10 +134,13 @@ def run(play, profile, server, app, address):
     exercise_visibility(page)
     saves = exercise(page, "chromium")
     print("Offline startup, input, save operations, resize, and lifecycle passed.", flush=True)
+    page.close()
     context.close()
 
     context = prepare_context(play, profile, offline=True)
-    page = context.new_page()
+    page = context.pages[0]
+    page.on("console", lambda message: print(message.text, flush=True)
+            if message.text.startswith("Could not open browser save storage") else None)
     page.goto(address)
     expect_ready(page)
     start(page)
