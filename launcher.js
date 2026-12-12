@@ -94,6 +94,20 @@
         }
     });
 
+    function syncVisibility() {
+        if (running) instance._freeserf_web_set_hidden(Number(document.hidden));
+    }
+
+    document.addEventListener('visibilitychange', syncVisibility);
+    window.addEventListener('pagehide', () => {
+        if (running) instance._freeserf_web_set_hidden(1);
+    });
+    window.addEventListener('pageshow', event => {
+        // A cached page may have released its exclusive save-storage lock.
+        if (event.persisted) window.location.reload();
+        else syncVisibility();
+    });
+
     window.addEventListener('beforeunload', event => {
         if (running) event.preventDefault();
     });
@@ -143,6 +157,7 @@
                 onGameReady() {
                     showGameStatus = enableGameControls(instance, canvas, openSaveManager);
                     running = true;
+                    syncVisibility();
                     overlay.classList.add('hidden');
                 },
                 openSaveManager() { queueMicrotask(openSaveManager); },

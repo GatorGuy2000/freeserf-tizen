@@ -48,6 +48,7 @@
 
 /* Safari without element fullscreen uses this same layout via .expanded.
    The native fullscreen target includes both the canvas and controls. */
+.standalone.playing main,
 .playing main:is(.expanded, :fullscreen) {
     position: fixed;
     inset: 0;
@@ -55,12 +56,14 @@
     width: 100%;
     height: 100vh;
     height: 100dvh;
+    height: var(--viewport-height, 100dvh);
     overflow: hidden;
     background: #14181f;
     padding: env(safe-area-inset-top) env(safe-area-inset-right)
              env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
+.standalone.playing main #gameContainer,
 .playing main:is(.expanded, :fullscreen) #gameContainer {
     flex: 1 1 0;
     min-height: 0;
@@ -71,10 +74,12 @@
     place-items: center;
 }
 
+.standalone.playing main #canvas,
 .playing main:is(.expanded, :fullscreen) #canvas {
     width: var(--fit-width, 100%);
 }
 
+.standalone.playing main #gameControls,
 .playing main:is(.expanded, :fullscreen) #gameControls {
     margin: 0;
     flex: none;
@@ -209,4 +214,27 @@
 #renameSave:not([hidden]) {
     display: grid;
     gap: 0.6rem;
+}
+
+
+#installHelp {
+    margin: 0.5rem auto 0;
+    max-width: 28rem;
+    text-align: left;
+    font-size: 0.875rem;
+}
+
+#installHelp p {
+    margin-top: 0.5rem;
+}
+
+.playing #installHelp,
+.standalone.playing header,
+.standalone.playing footer {
+    display: none;
+}
+
+.standalone:not(.playing) {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+             env(safe-area-inset-bottom) env(safe-area-inset-left);
 }

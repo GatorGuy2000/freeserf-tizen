@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Serf City Mobile",
+  "short_name": "Serf City",
+  "description": "Build and manage a medieval settlement in the FreeSerf strategy game. Bring your own original game data.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#2e4939",
+  "background_color": "#14181f",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
