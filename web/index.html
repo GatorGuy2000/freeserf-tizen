@@ -238,7 +238,7 @@
 <body>
     <header>
         <h1>Serf City Mobile</h1>
-        <p class="subtitle">FreeSerf · v0.4</p>
+        <p class="subtitle">FreeSerf · v0.5</p>
         <details id="installHelp" hidden>
             <summary>Install on your device</summary>
             <p>On iPhone or iPad, open this page in Safari. Tap <strong>Share</strong>,
@@ -260,12 +260,41 @@
                 <button id="startButton">Start game</button>
                 <div id="uploadArea">
                     <p>Game data not found. Select the original game data files (SPA*.PA) to play:</p>
+                    <label class="offline-consent"><input id="keepOriginal" type="checkbox">
+                        Keep SPAE.PA on this device for offline play</label>
                     <input type="file" id="fileInput" accept=".PA,.pa" multiple>
                     <label for="fileInput" class="upload-btn">Choose files…</label>
                     <p class="hint">Drag &amp; drop or click to select SPAE.PA / SPAD.PA / SPAF.PA / SPAU.PA</p>
                 </div>
             </div>
         </div>
+
+        <section id="offlinePanel" aria-labelledby="offlineTitle">
+            <h2 id="offlineTitle">Offline setup</h2>
+            <p id="offlineReady" role="status">Offline setup is incomplete.</p>
+            <details open>
+                <summary>Application and storage</summary>
+                <dl>
+                    <dt>Engine</dt><dd data-offline="engine">Loading…</dd>
+                    <dt>Application cache</dt><dd data-offline="shell">Checking…</dd>
+                    <dt>Private original file</dt><dd data-offline="data">Checking…</dd>
+                    <dt>Saved games</dt><dd data-offline="saves">Opening…</dd>
+                    <dt>Network</dt><dd id="offlineNetwork">Checking…</dd>
+                    <dt>Updates</dt><dd id="offlineUpdateStatus">Checking…</dd>
+                </dl>
+                <p id="offlineEstimate"></p>
+                <div class="offline-actions">
+                    <button id="offlineReload" type="button" hidden>Reload to verify</button>
+                    <button id="offlineCheck" type="button">Check files and updates</button>
+                    <button id="offlineUpdate" type="button" hidden>Install verified update</button>
+                    <button id="offlineChoose" type="button" disabled>Choose another original file</button>
+                    <button id="offlineForget" type="button" disabled>Remove stored original</button>
+                    <button id="offlinePersist" type="button">Request persistent storage</button>
+                </div>
+                <p id="offlineMessage" role="status"></p>
+                <p>Files stay on this device. Use Save during play to export backups.</p>
+            </details>
+        </section>
 
         <div class="controls" id="gameControls" role="group" aria-label="Game controls" hidden>
             <button class="control-btn" data-command="zoomIn" aria-label="Zoom in">Zoom +</button>
@@ -334,6 +363,8 @@
     <script src="FreeSerf.js" defer></script>
     <script src="save-manager.js" defer></script>
     <script src="mobile-controls.js" defer></script>
+    <script src="offline.js" defer></script>
+    <script src="private-data.js" defer></script>
     <script src="launcher.js" defer></script>
 </body>
 </html>

@@ -160,7 +160,7 @@ function createSaveManager(instance, storage) {
 
     async function validateImport(bytes) {
         // A parser trap must stay inside a separate engine instance.
-        const validator = await FreeSerf({ noInitialRun: true });
+        const validator = await createReleaseEngine({ noInitialRun: true });
         validator.FS.writeFile(saveStage, bytes);
         if (!validator._freeserf_web_read_save(0)) {
             throw new Error('This file is not a readable FreeSerf text save.');

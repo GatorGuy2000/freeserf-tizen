@@ -1,0 +1,180 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+async function createReleaseEngine(options) {
+    const integrity = document.querySelector('meta[name="wasm-integrity"]')?.content;
+    if (!integrity) return FreeSerf(options);
+    const response = await fetch('FreeSerf.wasm', { integrity });
+    if (!response.ok) throw new Error('The application engine is unavailable.');
+    return FreeSerf({ ...options, wasmBinary: new Uint8Array(await response.arrayBuffer()) });
+}
+
+function setupOfflineLauncher(panel) {
+    const state = { engine: false, shell: false, data: false, saves: false };
+    const status = panel.querySelector('#offlineReady');
+    const formStatus = panel.querySelector('#offlineMessage');
+    const check = panel.querySelector('#offlineCheck');
+    const update = panel.querySelector('#offlineUpdate');
+    const refresh = panel.querySelector('#offlineReload');
+    let registration;
+    let gameStarting = false;
+
+    const quantity = bytes => (bytes / (1024 * 1024)).toFixed(1) + ' MiB';
+    function set(key, success, message) {
+        state[key] = success;
+        panel.querySelector('[data-offline="' + key + '"]').textContent = message;
+        status.textContent = Object.values(state).every(Boolean)
+            ? 'Ready for offline play on this device.'
+            : 'Offline setup is incomplete.';
+    }
+
+    function ask(worker, command) {
+        return new Promise((resolve, reject) => {
+            const channel = new MessageChannel();
+            const timeout = setTimeout(() => {
+                channel.port1.close();
+                reject(new Error('The offline check timed out.'));
+            }, 20000);
+            channel.port1.onmessage = event => {
+                clearTimeout(timeout);
+                channel.port1.close();
+                resolve(event.data);
+            };
+            worker.postMessage(command, [channel.port2]);
+        });
+    }
+
+    async function showEstimate() {
+        const output = panel.querySelector('#offlineEstimate');
+        try {
+            const estimate = await navigator.storage?.estimate?.();
+            const persistent = await navigator.storage?.persisted?.();
+            const capacity = estimate ? quantity(estimate.usage) + ' used of about ' +
+                quantity(estimate.quota) + '. ' : '';
+            output.textContent = capacity + (persistent === undefined ? 'Persistence status unavailable.'
+                : persistent ? 'Browser granted persistent storage.' : 'Browser-managed storage can be evicted.');
+        } catch {
+            output.textContent = 'Storage estimate unavailable.';
+        }
+    }
+
+    async function verify() {
+        if (!navigator.serviceWorker?.controller) {
+            set('shell', false, registration?.active ? 'Cached setup available. Reload to verify.' :
+                'Preparing the application cache. Stay online.');
+            refresh.hidden = !registration?.active;
+            return;
+        }
+        try {
+            const result = await ask(navigator.serviceWorker.controller, 'verify-shell');
+            set('shell', result.complete, result.complete ? 'Verified · ' + quantity(result.bytes) :
+                'Files missing or incomplete. Reconnect and check again.');
+        } catch {
+            set('shell', false, 'Could not verify. Reconnect and check again.');
+        }
+    }
+
+    function showUpdate() {
+        update.hidden = !registration?.waiting;
+        panel.querySelector('#offlineUpdateStatus').textContent = registration?.waiting
+            ? 'Update downloaded and verified.' : 'No downloaded update.';
+    }
+
+    function watch(worker) {
+        const stateChange = () => {
+            if (worker.state === 'installing') set('shell', state.shell,
+                state.shell ? 'Current application cache verified.' : 'Downloading application files.');
+            if (worker.state === 'installed' || worker.state === 'activated') {
+                showUpdate();
+                if (!navigator.serviceWorker.controller && worker.state === 'activated') {
+                    refresh.hidden = false;
+                    set('shell', false, 'Files downloaded. Reload to verify offline readiness.');
+                }
+            } else if (worker.state === 'redundant') {
+                panel.querySelector('#offlineUpdateStatus').textContent =
+                    'Download did not complete. Reconnect and check again.';
+            }
+        };
+        worker.addEventListener('statechange', stateChange);
+        stateChange();
+    }
+
+    function showNetwork() {
+        panel.querySelector('#offlineNetwork').textContent = navigator.onLine
+            ? 'Browser reports a connection.' : 'Browser reports offline.';
+    }
+
+    async function initialize() {
+        showNetwork();
+        showEstimate();
+        if (!document.body.hasAttribute('data-hosted') || !navigator.serviceWorker) {
+            set('shell', false, 'Install the hosted HTTPS build to prepare for offline play.');
+            check.disabled = true;
+            return;
+        }
+        try {
+            registration = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
+            registration.addEventListener('updatefound', () => {
+                if (registration.installing) watch(registration.installing);
+            });
+            if (registration.installing) watch(registration.installing);
+            showUpdate();
+            await verify();
+        } catch {
+            set('shell', false, 'Offline setup could not start. Reconnect and reload.');
+            // An already controlling worker can still verify its cache when offline.
+            if (navigator.serviceWorker.controller) await verify();
+        }
+    }
+
+    check.addEventListener('click', async () => {
+        check.disabled = true;
+        formStatus.textContent = '';
+        await verify();
+        try {
+            await registration?.update();
+            showUpdate();
+        } catch {
+            formStatus.textContent = 'Update check unavailable. Try again when online.';
+        }
+        await showEstimate();
+        check.disabled = false;
+    });
+    refresh.addEventListener('click', () => { if (!gameStarting) location.reload(); });
+    update.addEventListener('click', async () => {
+        if (gameStarting || !registration?.waiting || !window.confirm(
+            'Install the verified update and reload? Close any other Serf City windows first.')) return;
+        update.disabled = true;
+        panel.closest('main').querySelector('#startButton').disabled = true;
+        try {
+            const replacement = registration.waiting;
+            const result = await ask(replacement, 'apply-update');
+            if (result.applied) {
+                // Wait until the replacement actually controls this window.
+                if (navigator.serviceWorker.controller === replacement) location.reload();
+                else navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
+                return;
+            }
+            formStatus.textContent = result.blocked ? 'Close other Serf City windows, then try again.'
+                : 'The update is incomplete. The current version is still available.';
+        } catch {
+            formStatus.textContent = 'Update could not be applied. Try again when online.';
+        }
+        update.disabled = false;
+        panel.closest('main').querySelector('#startButton').disabled = false;
+    });
+    panel.querySelector('#offlinePersist').addEventListener('click', async () => {
+        try {
+            formStatus.textContent = !navigator.storage?.persist ? 'This browser does not offer persistent storage.'
+                : await navigator.storage.persist() ? 'Browser granted persistent storage.'
+                : 'Browser did not grant persistent storage. Keep exported save backups.';
+        } catch {
+            formStatus.textContent = 'A persistent storage request could not be completed.';
+        }
+        await showEstimate();
+    });
+
+    window.addEventListener('online', showNetwork);
+    window.addEventListener('offline', showNetwork);
+    initialize();
+    return { set, quantity, showEstimate, setPlaying(value) { gameStarting = value; panel.hidden = value; } };
+}

@@ -49,3 +49,22 @@ and expanded gameplay.
 The v0.4 branch starts from the accepted source. The gameplay freeze
 continues. The production branch requires the owner's explicit promotion
 approval after staged verification.
+
+## FreeSerf mobile v0.4 acceptance record
+
+On December 11, 2026, the owner completed the physical iPhone standalone
+checklist with **15/15 passed (100%)**, 0 partial, 0 failed and 0 untested.
+The checks covered Home Screen installation, icon, standalone launch, private
+SPAE.PA import, safe areas, rotation and Expand, touch, menu scaling, keyboard
+and Save, save migration and isolation, standalone persistence, background
+and resume, screen lock, device restart, and browser compatibility. The
+owner also confirmed Amazon Fire Silk browser gameplay. Silk installation
+and offline operation remain unverified. No further defects were reported.
+
+The exact accepted source is
+[v0.4 at 3de530c](https://github.com/GatorGuy2000/freeserf-tizen/tree/v0.4).
+[PR #5](https://github.com/GatorGuy2000/freeserf-tizen/pull/5) was mergeable
+with no required checks reported. Its legacy GitHub native build jobs failed.
+The production artifact was built directly from the accepted tag and published
+at [fa5f5ac](https://github.com/GatorGuy2000/freeserf-tizen/tree/fa5f5ac100a42d54acf1ac979b1c316171244008).
+The accepted v0.3 artifact remains at 7d71f42 in Pages history.

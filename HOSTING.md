@@ -98,3 +98,11 @@ production manifest, icons, Wasm, source ZIP and revision under HTTPS.
 To roll back, revert the promotion commit on `gh-pages` and wait for
 Pages to deploy. Verify that `source-revision.txt` returns the accepted
 v0.3 source revision. Keep the production origin and browser storage intact.
+
+## Offline release operations
+
+The live v0.4 release comes from the exact accepted v0.4 tag. The Pages
+commit is fa5f5ac. To reproduce that deployment, use the packager from
+a v0.4 checkout. For v0.5, the packager also emits a generated sw.js tied
+to the application inventory. Use the staging switch only for the test
+site. See [OFFLINE.md](OFFLINE.md) for verification, promotion and rollback.

@@ -238,3 +238,33 @@
     padding: env(safe-area-inset-top) env(safe-area-inset-right)
              env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
+
+#offlinePanel {
+    max-width: 48rem;
+    width: 100%;
+    margin: 0.75rem auto;
+    padding: 0.75rem;
+    border: 1px solid #68766d;
+    border-radius: 0.5rem;
+    text-align: left;
+    line-height: 1.4;
+}
+
+#offlinePanel h2 { font-size: 1.125rem; }
+#offlinePanel p, #offlinePanel dl { margin: 0.35rem 0; }
+#offlinePanel dl {
+    display: grid;
+    grid-template-columns: minmax(6rem, 1fr) 2fr;
+    gap: 0.25rem 0.5rem;
+}
+#offlinePanel dt { font-weight: 600; }
+.offline-actions { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.offline-actions button {
+    font: inherit;
+    min-height: 2.5rem;
+    padding: 0.25rem 0.5rem;
+}
+#uploadArea .offline-consent {
+    display: block;
+    margin: 0.5rem 0;
+}
