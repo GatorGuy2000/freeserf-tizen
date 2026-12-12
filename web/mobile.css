@@ -259,6 +259,7 @@
 }
 #offlinePanel dt { font-weight: 600; }
 .offline-actions { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.offline-actions[hidden] { display: none; }
 .offline-actions button {
     font: inherit;
     min-height: 2.5rem;

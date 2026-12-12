@@ -151,6 +151,10 @@ def run(play, profile, server, app, address):
     expect(page.locator('[data-offline="data"]')).to_contain_text("No stored file")
     page.reload()
     expect(page.get_by_text("Game data not found", exact=True)).to_be_visible()
+    page.locator("#offlineBackupFile").select_option("Alpha revised.save")
+    with page.expect_download() as backup:
+        page.get_by_role("button", name="Export save backup").click()
+    assert Path(backup.value.path()).read_bytes() == saves[0]
     page.locator("#keepOriginal").check()
     page.locator("#fileInput").set_input_files(FIXTURE)
     expect_ready(page)

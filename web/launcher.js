@@ -94,6 +94,16 @@
         openSaveManager = createSaveManager(instance, storage);
         const saves = storage.list();
         const bytes = saves.reduce((total, save) => total + fs.stat(path + '/' + save.name).size, 0);
+        const backup = document.getElementById('offlineBackupFile');
+        backup.replaceChildren(...saves.map(save => new Option(save.name, save.name)));
+        document.getElementById('offlineBackup').hidden = !saves.length;
+        document.getElementById('offlineExport').addEventListener('click', () => {
+            try {
+                downloadSave(backup.value, storage.read(backup.value));
+            } catch {
+                panelMessage('Could not export that save. Reload and try again.');
+            }
+        });
         offline.set('saves', writable, writable ? 'Available · ' + saves.length + ' files · ' +
             offline.quantity(bytes) : 'Writing unavailable. Close other game windows or check device storage.');
     }

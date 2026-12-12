@@ -37,7 +37,9 @@ hint and verified updates. **Request persistent storage** asks the browser
 to protect its storage where supported. Browser and OS eviction remain
 possible. **Remove stored original** removes only the private file after
 confirmation. Select another file and opt in again to replace it. Save
-deletion and import or export remain in the existing Save dialog.
+deletion and import or export remain in the existing Save dialog. If the
+original file is unavailable, export a saved game from the launcher before
+reimporting SPAE.PA.
 
 ## Updates and rollback
 

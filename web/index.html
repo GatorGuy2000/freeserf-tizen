@@ -292,7 +292,10 @@
                     <button id="offlinePersist" type="button">Request persistent storage</button>
                 </div>
                 <p id="offlineMessage" role="status"></p>
-                <p>Files stay on this device. Use Save during play to export backups.</p>
+                <div id="offlineBackup" class="offline-actions" hidden>
+                    <label>Save to back up <select id="offlineBackupFile"></select></label>
+                    <button id="offlineExport" type="button">Export save backup</button>
+                </div>
             </details>
         </section>
 
