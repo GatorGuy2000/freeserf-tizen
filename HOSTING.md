@@ -68,8 +68,8 @@ artifact. Independent offline operation is planned for v0.5.
 ## v0.4 staging, promotion and rollback
 
 See [PWA.md](PWA.md) for installation, storage migration and device checks.
-The public staging build is hosted at
-[Serf City Mobile v0.4 Staging](https://serf-city-mobile-v04-staging.bestearth130.chatgpt.site/).
+The public staging origin is hosted at
+[Serf City Mobile Staging](https://serf-city-mobile-v04-staging.bestearth130.chatgpt.site/).
 The prior Cloud preview required a ChatGPT session. GitHub rejected staging
 repository creation with the connected credentials. This public Site has
 its own HTTPS hostname and accepts visitors without sign-in.
@@ -79,6 +79,7 @@ Web Locks from production by origin. A second repository on the same
 `gatorguy2000.github.io` hostname would share that storage origin. Export a
 save from production and explicitly import a copy to test it on staging.
 The stage's manifest and Apple Home Screen name identify the app as a test.
+The staging origin now hosts the v0.5 candidate.
 
 To reproduce the staging package on a local test server, run the following
 commands at the repository root. On Windows, use `py` in place of `python3`.

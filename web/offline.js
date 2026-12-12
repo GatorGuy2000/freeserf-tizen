@@ -111,18 +111,22 @@ function setupOfflineLauncher(panel) {
             check.disabled = true;
             return;
         }
+        // A cold offline launch already has a controller. Do not make the
+        // readiness check wait for a network-dependent registration refresh.
+        if (navigator.serviceWorker.controller) await verify();
         try {
-            registration = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
+            registration = await navigator.serviceWorker.getRegistration() ||
+                await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
             registration.addEventListener('updatefound', () => {
                 if (registration.installing) watch(registration.installing);
             });
             if (registration.installing) watch(registration.installing);
             showUpdate();
-            await verify();
+            if (!navigator.serviceWorker.controller) await verify();
         } catch {
-            set('shell', false, 'Offline setup could not start. Reconnect and reload.');
-            // An already controlling worker can still verify its cache when offline.
-            if (navigator.serviceWorker.controller) await verify();
+            if (!navigator.serviceWorker.controller) {
+                set('shell', false, 'Offline setup could not start. Reconnect and reload.');
+            }
         }
     }
 

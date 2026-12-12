@@ -2,10 +2,10 @@
 
 ## Install and play
 
-Open [Serf City Mobile v0.4 Staging](https://serf-city-mobile-v04-staging.bestearth130.chatgpt.site/)
+Open [Serf City Mobile v0.4 production](https://gatorguy2000.github.io/freeserf-tizen/)
 directly in Safari on iPhone or iPad. It is public and requires no sign-in.
 Tap **Share** → **Add to Home Screen**. Turn on **Open as Web App** if the
-option appears, then tap **Add**. Launch **Serf City Test** using the castle
+option appears, then tap **Add**. Launch **Serf City** using the castle
 icon. In standalone mode the app
 uses the available viewport and safe-area insets without Safari's navigation
 bars. **Expand** is available where the platform exposes element fullscreen;
@@ -108,28 +108,7 @@ installation, OS suspension, actual safe areas and private-data gameplay.
 - [ ] Reopen in browser mode and verify private import and gameplay. Repeat
   on iPad, and verify browser mode on Silk, Windows Chromium and Firefox.
 
-## Proposed v0.5 offline architecture
+## v0.5 offline follow-up
 
-Register a scoped service worker only for the repository app. Publish a
-versioned inventory with digests for the shell, JS and Wasm. Populate a new
-cache completely before activation, and keep the prior complete version
-until the replacement is healthy. Pin each running page to one complete
-build so a reload cannot mix JS and Wasm. Offer an update after the current
-session can save, rather than forcing a worker takeover during play.
-
-Store the private original file in a separate local IndexedDB store after
-explicit opt-in. Validate it locally on first import and after recovery.
-Keep existing named saves and autosave in the existing filesystem database,
-independent of the shell cache and the original file. Expose storage usage
-and export; use quota estimates and request persistent storage when the
-API and platform permit. Handle denied persistence, private browsing and
-eviction by explaining what is missing and offering local re-import or
-re-download over HTTPS. Never fetch or upload original game data to host it.
-
-An offline start should verify a complete shell and locally available
-game data, then populate the virtual filesystem and start the engine.
-If an update fails to populate, retain the installed version. On rollback,
-serve the prior complete manifest and shell under the same stable identity.
-Keep save serialization readable across supported versions and preserve
-exports as recovery. Validate on a physical phone in airplane mode before
-accepting v0.5.
+See [OFFLINE.md](OFFLINE.md) for the implemented offline architecture,
+public staging, platform limitations and physical acceptance checklist.

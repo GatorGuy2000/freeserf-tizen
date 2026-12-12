@@ -164,6 +164,9 @@
                 await storePrivateData(bytes);
                 reportPrivate('stored', 'Verified · ' + offline.quantity(bytes.byteLength));
             }
+            for (const name of instance.FS.readdir('/data')) {
+                if (/^SPA[EDFU]\.PA$/.test(name)) instance.FS.unlink('/data/' + name);
+            }
             writeFiles('data', entries);
             showReady();
         } catch (error) {
