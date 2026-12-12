@@ -10,19 +10,14 @@ import json
 from pathlib import Path
 import re
 import shutil
-import struct
 import tempfile
 from threading import Thread
 
 from playwright.sync_api import expect, sync_playwright
-from test_save_browser import BOOT, exercise, exercise_after_restart, exercise_visibility
+from test_save_browser import BOOT, exercise, exercise_after_restart, exercise_visibility, original_fixture
 
-ROOT = Path(__file__).resolve().parent.parent
-ARCHIVE = bytearray(4 + 4000 * 8 + 804)
-struct.pack_into("<I", ARCHIVE, 0, 4000)
-struct.pack_into("<II", ARCHIVE, 12, 804, len(ARCHIVE) - 804)
-struct.pack_into(">" + "I" * 201, ARCHIVE, len(ARCHIVE) - 804, 804, *([800] * 200))
-FIXTURE = {"name": "SPAE.PA", "mimeType": "application/octet-stream", "buffer": bytes(ARCHIVE)}
+FIXTURE = original_fixture()
+OTHER = original_fixture("SPAF.PA", compressed=True)
 INIT = """{
     let factory;
     let plugged = false;
@@ -66,7 +61,7 @@ def variant(directory):
     spec = json.loads(worker.removeprefix("const RELEASE = ").removesuffix(";"))
     for entry in spec["files"]:
         files[entry["path"]] = (directory / entry["path"]).read_bytes()
-    html = files["index.html"].decode().replace("FreeSerf · v0.5", "FreeSerf · v0.5 update")
+    html = files["index.html"].decode().replace("FreeSerf · v0.5.1", "FreeSerf · v0.5.1 update")
     for name, append in (("FreeSerf.js", b"\n// Test update\n"),
                          ("FreeSerf.wasm", b"\x00\x02\x01B")):
         original = files[name]
@@ -114,6 +109,14 @@ def change(ctx, server, offline):
     ctx.set_offline(offline)
 
 
+def assert_stored(page, fixture):
+    saved = page.evaluate("""async () => {
+        const { name, bytes } = await readPrivateData();
+        return { name, bytes: Array.from(new Uint8Array(bytes)) };
+    }""")
+    assert saved["name"] == fixture["name"] and bytes(saved["bytes"]) == fixture["buffer"]
+
+
 def run(play, profile, server, app, address):
     replacement = variant(app)
     original = {name: (app / name).read_bytes() for name in replacement}
@@ -124,11 +127,42 @@ def run(play, profile, server, app, address):
     page.get_by_role("button", name="Reload to verify").click(timeout=30000)
     expect(page.locator('[data-offline="shell"]')).to_contain_text("Verified", timeout=15000)
     assert page.evaluate("async () => (await navigator.serviceWorker.ready).scope") == address
+    # The very same raw file is accepted manually and with persistence enabled.
+    page.locator("#fileInput").set_input_files(FIXTURE)
+    expect(page.locator("#statusText")).to_have_text("Game data ready")
+    expect(page.locator('[data-offline="data"]')).to_contain_text("No stored file")
+    page.locator("#offlineChoose").click()
     page.locator("#keepOriginal").check()
-    page.locator("#fileInput").set_input_files({**FIXTURE, "buffer": b"invalid"})
-    expect(page.locator("#statusText")).to_contain_text("does not look like")
+    page.locator("#fileInput").set_input_files({**FIXTURE, "buffer": FIXTURE["buffer"][:-1]})
+    expect(page.locator("#statusText")).to_contain_text("invalid or incomplete")
     page.locator("#fileInput").set_input_files(FIXTURE)
     expect_ready(page)
+    assert_stored(page, FIXTURE)
+
+    # Abort a real write transaction after its put, preserving the prior copy.
+    page.evaluate("""() => {
+        const put = IDBObjectStore.prototype.put;
+        IDBObjectStore.prototype.put = function(...args) {
+            const request = put.apply(this, args);
+            if (this.name === 'original') request.addEventListener('success', () => this.transaction.abort());
+            return request;
+        };
+    }""")
+    page.locator("#offlineChoose").click()
+    page.locator("#keepOriginal").check()
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.locator("#fileInput").set_input_files(OTHER)
+    expect(page.locator("#statusText")).to_contain_text("original-data transaction")
+    assert_stored(page, FIXTURE)
+    page.reload()
+    expect_ready(page)
+    page.locator("#offlineChoose").click()
+    page.locator("#keepOriginal").check()
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.locator("#fileInput").set_input_files(OTHER)
+    expect(page.locator('[data-offline="data"]')).to_contain_text("SPAF.PA")
+    expect_ready(page)
+    assert_stored(page, OTHER)
 
     change(context, server, True)
     page.reload()
@@ -148,6 +182,7 @@ def run(play, profile, server, app, address):
             if message.text.startswith("Could not open browser save storage") else None)
     page.goto(address)
     expect_ready(page)
+    assert_stored(page, OTHER)
     start(page)
     exercise_after_restart(page, saves)
     page.close()
@@ -189,7 +224,7 @@ def run(play, profile, server, app, address):
     server.interrupt = True
     online_check(page)
     expect(page.locator("#offlineUpdateStatus")).to_contain_text("did not complete", timeout=30000)
-    assert "v0.5 update" not in page.locator(".subtitle").inner_text()
+    assert "v0.5.1 update" not in page.locator(".subtitle").inner_text()
     server.interrupt = False
 
     online_check(page)
@@ -202,7 +237,7 @@ def run(play, profile, server, app, address):
     other.close()
     page.once("dialog", lambda dialog: dialog.accept())
     page.locator("#offlineUpdate").click()
-    expect(page.locator(".subtitle")).to_contain_text("v0.5 update", timeout=30000)
+    expect(page.locator(".subtitle")).to_contain_text("v0.5.1 update", timeout=30000)
     expect_ready(page)
     assert page.evaluate("async () => (await caches.keys()).length") == 2
     change(context, server, True)
@@ -222,7 +257,7 @@ def run(play, profile, server, app, address):
     expect(page.locator("#offlineUpdate")).to_be_visible(timeout=30000)
     page.once("dialog", lambda dialog: dialog.accept())
     page.locator("#offlineUpdate").click()
-    expect(page.locator(".subtitle")).not_to_contain_text("v0.5 update", timeout=30000)
+    expect(page.locator(".subtitle")).not_to_contain_text("v0.5.1 update", timeout=30000)
     expect_ready(page)
     context.close()
     print("Integrity failure, interrupted update, controlled activation, preservation and rollback passed.", flush=True)

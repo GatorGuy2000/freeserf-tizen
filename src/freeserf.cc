@@ -45,6 +45,7 @@
 #include <emscripten.h>
 #include <fstream>
 #include "src/savegame.h"
+#include "src/data-source-dos.h"
 
 // Static context for main loop - needed for emscripten_set_main_loop
 static EventLoop *g_event_loop = nullptr;
@@ -55,6 +56,16 @@ static bool g_game_running = true;
 static const char kWebSaveStage[] = "/tmp/freeserf-web.save";
 
 extern "C" {
+EMSCRIPTEN_KEEPALIVE int freeserf_web_check_original() {
+  // Use the same archive loader as main(), without touching the live game.
+  try {
+    DataSourceDOS original("/tmp/freeserf-original.pa");
+    return original.load() ? 1 : 0;
+  } catch (...) {
+    return -1;
+  }
+}
+
 EMSCRIPTEN_KEEPALIVE void freeserf_web_reset_keyboard() {
   SDL_ResetKeyboard();
 }

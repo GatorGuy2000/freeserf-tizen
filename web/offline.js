@@ -5,7 +5,15 @@ async function createReleaseEngine(options) {
     if (!integrity) return FreeSerf(options);
     const response = await fetch('FreeSerf.wasm', { integrity });
     if (!response.ok) throw new Error('The application engine is unavailable.');
-    return FreeSerf({ ...options, wasmBinary: new Uint8Array(await response.arrayBuffer()) });
+    const module = await WebAssembly.compile(await response.arrayBuffer());
+    return FreeSerf({
+        ...options,
+        instantiateWasm(imports, receive) {
+            const instance = new WebAssembly.Instance(module, imports);
+            receive(instance, module);
+            return instance.exports;
+        }
+    });
 }
 
 function setupOfflineLauncher(panel) {

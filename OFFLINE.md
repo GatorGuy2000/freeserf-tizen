@@ -107,3 +107,41 @@ Fire Silk result covers browser gameplay in v0.4. Silk standalone installation,
 offline reliability and persistent storage availability depend on the device
 and remain unverified. Desktop browsers can play offline in a normal tab if
 service workers, Cache Storage and IndexedDB are enabled.
+
+## v0.5.1 corrective update
+
+The v0.5 import copied the file directly to FreeSerf for manual play.
+Selecting persistent storage first ran a separate JavaScript parser. For a
+raw DOS archive that parser read the entry count at byte zero. The native
+loader had already consumed the four-byte prefix while testing for TPWM, so
+it read the count at byte four. The old synthetic fixture put its count at
+byte zero and bypassed native archive loading. A corrected synthetic fixture
+reproduces the mismatch. The owner's History Edition file stayed private, so
+its individual bytes were not inspected here.
+
+Both import modes now use FreeSerf's DOS archive loader before handing off
+the original bytes. The engine checks raw and TPWM archives without starting
+a game or altering its live data. A private copy is optional and is accepted
+only after IndexedDB returns identical bytes and commits the write. The app
+rechecks the stored digest and engine compatibility on launch. The same
+database and key are used for older v0.5 records.
+
+### Update the existing iPhone installation
+
+Keep the existing **Serf City Test** icon. While connected, save or export
+any in-progress settlement, then fully close gameplay and reopen the
+launcher from that icon. Open **Application and storage** and tap **Check
+files and updates**. When it reports **Update downloaded and verified**,
+tap **Install verified update** and confirm. Close other stage windows if
+prompted. The launcher reloads and shows **v0.5.1**. If the update activated
+while the app was closed, the new version is already shown.
+
+### Physical corrective checklist
+
+- [ ] The existing app detects and installs the verified update. The launcher shows v0.5.1.
+- [ ] The application cache is verified and your existing saves are listed.
+- [ ] With **Keep the selected original file on this device for offline play** unchecked, manually choose your original SPAE.PA and verify the game starts.
+- [ ] Close the app and reopen it. Check the offline option and choose the **same** SPAE.PA. Confirm the private file and offline readiness both show as verified.
+- [ ] Turn on Airplane Mode and verify Wi-Fi and cellular are off. Close and reopen the app, start the game without selecting SPAE.PA, and load a prior settlement.
+- [ ] Restart the iPhone while still offline, then reopen the app and load the save again.
+- [ ] Continue the full offline checklist above after the correction passes.

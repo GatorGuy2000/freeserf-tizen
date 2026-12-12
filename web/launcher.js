@@ -148,48 +148,56 @@
 
     async function importFiles(selected) {
         if (reading) return;
-        const files = Array.from(selected).filter(file => /^spa[edfu]\.pa$/i.test(file.name));
+        const files = Array.from(selected);
+        if (!files.length) return;
         const consent = keepOriginal.checked;
-        const original = files.find(file => /^spae\.pa$/i.test(file.name));
-        if (!files.length || (consent && !original)) {
-            status.textContent = consent ? 'Choose SPAE.PA to keep an offline copy.' :
-                'Select an original .PA game data file.';
+        if (files.some(file => !originalFileName.test(file.name))) {
+            status.textContent = 'Choose a supported original file: SPAE.PA, SPAD.PA, SPAF.PA or SPAU.PA.';
+            return;
+        }
+        if (consent && files.length !== 1) {
+            status.textContent = 'Choose one original file to keep on this device.';
             return;
         }
         if (files.some(file => file.size > privateDataLimit)) {
-            status.textContent = 'This file is too large to be original game data.';
+            status.textContent = 'The selected original file exceeds the 64 MiB limit.';
             return;
         }
         if (consent && privateState !== 'missing' &&
-            !window.confirm('Replace the stored original SPAE.PA on this device? Saved games will be kept.')) return;
+            !window.confirm('Replace the stored original game data on this device? Saved games will be kept.')) {
+            fileInput.value = '';
+            return;
+        }
         reading = true;
         chooseOriginal.disabled = true;
         forgetOriginal.disabled = true;
         upload.classList.remove('visible');
+        let phase = 'read';
         status.textContent = 'Reading game data…';
         try {
             const entries = await Promise.all(files.map(async file => ({
                 name: file.name.toUpperCase(),
                 bytes: await file.arrayBuffer()
             })));
+            phase = 'validate';
+            status.textContent = 'Checking the archive with FreeSerf…';
+            for (const { bytes } of entries) validateOriginal(instance, bytes);
             if (consent) {
-                const bytes = entries.find(entry => entry.name === 'SPAE.PA').bytes;
-                await storePrivateData(bytes);
-                reportPrivate('stored', 'Verified · ' + offline.quantity(bytes.byteLength));
+                phase = 'store';
+                status.textContent = 'Saving the verified original on this device…';
+                await storePrivateData(entries[0]);
+                reportPrivate('stored', 'Verified · ' + entries[0].name + ' · ' +
+                    offline.quantity(entries[0].bytes.byteLength));
             }
+            phase = 'load';
             for (const name of instance.FS.readdir('/data')) {
-                if (/^SPA[EDFU]\.PA$/.test(name)) instance.FS.unlink('/data/' + name);
+                if (originalFileName.test(name)) instance.FS.unlink('/data/' + name);
             }
             writeFiles('data', entries);
             showReady();
         } catch (error) {
             upload.classList.add('visible');
-            const message = consent ? error.name === 'QuotaExceededError'
-                ? 'Device storage is full. Free space or uncheck the offline option to play from the file.'
-                : error.message === privateDataError ? privateDataError
-                    : 'Could not store the file. Check device storage or uncheck the offline option.'
-                : 'Could not read your file. Choose it again.';
-            showError(message);
+            showError(originalImportError(error, phase));
         } finally {
             fileInput.value = '';
             reading = false;
@@ -197,6 +205,19 @@
             forgetOriginal.disabled = privateState === 'missing';
             offline.showEstimate();
         }
+    }
+
+    function originalImportError(error, phase) {
+        if (phase === 'read') return 'The selected file could not be read. Open Files and choose it again.';
+        if (phase === 'load') return 'FreeSerf could not stage the verified file. Reload the app and try again.';
+        if (error instanceof OriginalDataError) return error.message;
+        if (error.name === 'QuotaExceededError') {
+            return 'Device storage is full. Free space or uncheck the offline option to play from the file.';
+        }
+        if (error.name === 'SecurityError' || error.name === 'NotAllowedError') {
+            return 'The browser blocked local storage. Check its permissions or use manual import.';
+        }
+        return 'The browser could not write the original file to local storage. Any previous copy was kept.';
     }
 
     chooseOriginal.addEventListener('click', () => {
@@ -208,7 +229,7 @@
     });
 
     forgetOriginal.addEventListener('click', async () => {
-        if (!window.confirm('Remove the stored SPAE.PA from this device? Saved games and the application cache will be kept.')) return;
+        if (!window.confirm('Remove the stored original game data from this device? Saved games and the application cache will be kept.')) return;
         forgetOriginal.disabled = true;
         try {
             await removePrivateData();
@@ -270,18 +291,19 @@
         await prepareSaves();
         chooseOriginal.disabled = false;
         try {
-            const bytes = await readPrivateData();
-            if (bytes) {
-                writeFiles('data', [{ name: 'SPAE.PA', bytes }]);
-                reportPrivate('stored', 'Verified · ' + offline.quantity(bytes.byteLength));
+            const original = await readPrivateData();
+            if (original) {
+                validateOriginal(instance, original.bytes);
+                writeFiles('data', [original]);
+                reportPrivate('stored', 'Verified · ' + original.name + ' · ' +
+                    offline.quantity(original.bytes.byteLength));
                 showReady();
                 return;
             }
             reportPrivate('missing', 'No stored file. Choose SPAE.PA to prepare offline play.');
         } catch (error) {
-            reportPrivate('unavailable', error.message.includes('integrity') || error.message === privateDataError
-                ? 'Stored file is invalid. Choose your original file again.'
-                : 'Storage unavailable. Manual import is still available.');
+            reportPrivate('unavailable', error instanceof OriginalDataError ? error.message :
+                'Storage unavailable. Manual import is still available.');
         }
         if (data.length) {
             writeFiles('data', data);

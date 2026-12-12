@@ -1,63 +1,37 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 const privateDataLimit = 64 * 1024 * 1024;
-const privateDataError = 'That file does not look like readable original SPAE.PA game data.';
+const originalFileName = /^spa[edfu]\.pa$/i;
+const originalKey = 'SPAE.PA';
+const originalStage = '/tmp/freeserf-original.pa';
 
-function unpackOriginal(bytes) {
-    const input = new Uint8Array(bytes);
-    if (input.length < 8 || String.fromCharCode(...input.subarray(0, 4)) !== 'TPWM') {
-        return new DataView(bytes);
+class OriginalDataError extends Error {
+    constructor(code, message) {
+        super(message);
+        this.code = code;
     }
-    // Match the DOS reader's optional TPWM wrapper and bounded 16-bit output length.
-    const output = new Uint8Array(new DataView(bytes).getUint16(4, true));
-    let source = 6;
-    let target = 0;
-    while (source < input.length) {
-        const flags = input[source++];
-        for (let bit = 0x80; bit; bit >>= 1) {
-            if (source >= input.length || target >= output.length) throw new Error(privateDataError);
-            if (flags & bit) {
-                const code = input[source++];
-                if (source >= input.length) throw new Error(privateDataError);
-                const distance = ((code & 0xf0) << 4) | input[source++];
-                const length = (code & 0xf) + 3;
-                if (distance < length || distance > target || target + length > output.length) {
-                    throw new Error(privateDataError);
-                }
-                output.set(output.subarray(target - distance, target - distance + length), target);
-                target += length;
-            } else {
-                output[target++] = input[source++];
-            }
-        }
-    }
-    if (target !== output.length) throw new Error(privateDataError);
-    return new DataView(output.buffer);
 }
 
-function validateOriginal(bytes) {
-    if (bytes.byteLength < 4 || bytes.byteLength > privateDataLimit) throw new Error(privateDataError);
-    const data = unpackOriginal(bytes);
-    if (data.byteLength < 4) throw new Error(privateDataError);
-    // TPWM outputs a big-endian Buffer in the original parser. Raw DOS archives are little-endian.
-    const littleEndian = data.buffer === bytes;
-    const count = data.getUint32(0, littleEndian);
-    const tableEnd = 4 + count * 8;
-    if (count < 3767 || tableEnd > data.byteLength) throw new Error(privateDataError);
-    for (let at = 4; at < tableEnd; at += 8) {
-        const size = data.getUint32(at, littleEndian);
-        const offset = data.getUint32(at + 4, littleEndian);
-        if (offset && (offset < tableEnd || offset + size > data.byteLength)) {
-            throw new Error(privateDataError);
-        }
+function validateOriginal(instance, bytes) {
+    if (!bytes.byteLength || bytes.byteLength > privateDataLimit) {
+        throw new OriginalDataError('archive', 'The original file is empty or exceeds the 64 MiB limit.');
     }
-    // Entry 2 is the animation table, whose length and 200 offsets are big-endian.
-    const size = data.getUint32(12, littleEndian);
-    const offset = data.getUint32(16, littleEndian);
-    if (!offset || size < 804 || data.getUint32(offset) !== size) throw new Error(privateDataError);
-    for (let at = offset + 4; at < offset + 804; at += 4) {
-        const animation = data.getUint32(at);
-        if (animation < 800 || animation > size - 4) throw new Error(privateDataError);
+
+    const { FS } = instance;
+    let result;
+    try {
+        FS.writeFile(originalStage, new Uint8Array(bytes));
+        result = instance._freeserf_web_check_original();
+    } catch {
+        result = -1;
+    } finally {
+        if (FS.analyzePath(originalStage).exists) FS.unlink(originalStage);
+    }
+    if (result === 0) {
+        throw new OriginalDataError('archive', 'FreeSerf could not read the original archive. It may be unsupported, invalid or incomplete.');
+    }
+    if (result !== 1) {
+        throw new OriginalDataError('engine', 'FreeSerf could not complete the archive check. Reload the app and try again.');
     }
 }
 
@@ -76,9 +50,9 @@ async function accessPrivateData(mode, operation) {
     try {
         return await new Promise((resolve, reject) => {
             const tx = db.transaction('original', mode);
-            const result = operation(tx.objectStore('original'));
-            tx.oncomplete = () => resolve(result.result);
-            tx.onabort = () => reject(tx.error || result.error || new Error('Storage transaction canceled.'));
+            const getResult = operation(tx.objectStore('original'), tx);
+            tx.oncomplete = () => resolve(getResult());
+            tx.onabort = () => reject(tx.error || new OriginalDataError('write', 'The browser canceled the original-data transaction.'));
         });
     } finally {
         db.close();
@@ -86,24 +60,49 @@ async function accessPrivateData(mode, operation) {
 }
 
 async function readPrivateData() {
-    const record = await accessPrivateData('readonly', store => store.get('SPAE.PA'));
+    const record = await accessPrivateData('readonly', store => {
+        const request = store.get(originalKey);
+        return () => request.result;
+    });
     if (!record) return null;
-    if (!(record.bytes instanceof ArrayBuffer) || record.bytes.byteLength > privateDataLimit ||
+    const name = record.name ?? originalKey; // An existing v0.5 record has no name.
+    if (!originalFileName.test(name) || !(record.bytes instanceof ArrayBuffer) ||
+        record.bytes.byteLength > privateDataLimit ||
         record.digest !== await privateDataDigest(record.bytes)) {
-        throw new Error('The stored original file failed its integrity check. Select a new copy.');
+        throw new OriginalDataError('integrity', 'The stored original failed its integrity check. Select a new copy.');
     }
-    validateOriginal(record.bytes);
-    return record.bytes;
+    return { name, bytes: record.bytes };
 }
 
-async function storePrivateData(bytes) {
-    validateOriginal(bytes);
+async function storePrivateData({ name, bytes }) {
     const digest = await privateDataDigest(bytes);
-    await accessPrivateData('readwrite', store => store.put({ bytes, digest }, 'SPAE.PA'));
+    const original = new Uint8Array(bytes);
+    let mismatch = false;
+    try {
+        await accessPrivateData('readwrite', (store, tx) => {
+            store.put({ name, bytes, digest }, originalKey);
+            const readback = store.get(originalKey);
+            readback.onsuccess = () => {
+                const saved = readback.result;
+                if (saved?.name === name && saved.digest === digest &&
+                    saved.bytes instanceof ArrayBuffer && saved.bytes.byteLength === bytes.byteLength &&
+                    new Uint8Array(saved.bytes).every((byte, i) => byte === original[i])) return;
+                mismatch = true;
+                tx.abort();
+            };
+            return () => undefined;
+        });
+    } catch (error) {
+        if (mismatch) {
+            throw new OriginalDataError('integrity', 'The stored copy could not be verified. Any previous copy was kept.');
+        }
+        throw error;
+    }
 }
 
 function removePrivateData() {
-    return accessPrivateData('readwrite', store => store.delete('SPAE.PA'));
+    return accessPrivateData('readwrite', store => {
+        store.delete(originalKey);
+        return () => undefined;
+    });
 }
-
-if (typeof module !== 'undefined') module.exports = { validateOriginal };

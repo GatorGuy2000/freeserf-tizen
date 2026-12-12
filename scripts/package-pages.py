@@ -77,14 +77,14 @@ def main():
                 data = data.replace(source, source + b' integrity="' + integrity(script) + b'"', 1)
             if args.staging:
                 data = data.replace(b"<title>Serf City Mobile</title>",
-                                    b"<title>Serf City Mobile v0.5 Staging</title>")
+                                    b"<title>Serf City Mobile v0.5.1 Staging</title>")
                 data = data.replace(b'name="apple-mobile-web-app-title" content="Serf City"',
                                     b'name="apple-mobile-web-app-title" content="Serf City Test"')
-                data = data.replace("FreeSerf · v0.5".encode(),
-                                    "FreeSerf · v0.5 · Staging".encode())
+                data = data.replace("FreeSerf · v0.5.1".encode(),
+                                    "FreeSerf · v0.5.1 · Staging".encode())
         elif name == "manifest.webmanifest" and args.staging:
             manifest = json.loads(data)
-            manifest["name"] = "Serf City Mobile v0.5 Staging"
+            manifest["name"] = "Serf City Mobile v0.5.1 Staging"
             manifest["short_name"] = "Serf City Test"
             data = (json.dumps(manifest, indent=2) + "\n").encode()
         target = args.output / name

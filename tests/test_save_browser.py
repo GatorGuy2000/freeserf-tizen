@@ -10,6 +10,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import re
 import shutil
+import struct
 import tempfile
 from threading import Thread
 
@@ -28,7 +29,9 @@ FreeSerf = async options => {
     window.testEngine = engine;
     const start = engine.callMain;
     engine.callMain = args => {
-        engine.FS.unlink('/data/SPAE.PA');
+        for (const name of engine.FS.readdir('/data')) {
+            if (/^SPA[EDFU]\.PA$/.test(name)) engine.FS.unlink('/data/' + name);
+        }
         engine.FS.mkdirTree('/data/animation');
         engine.FS.writeFile('/data/meta.ini', '[general]\nname=SDL test fixture\n');
         engine.FS.writeFile('/data/animation/meta.ini', '[general]\n');
@@ -42,6 +45,20 @@ FreeSerf = async options => {
     return engine;
 };
 """.replace("__DATA__", base64.b64encode(SAVE).decode("ascii"))
+
+
+def original_fixture(name="SPAE.PA", compressed=False):
+    prefix = 4 if compressed else 8
+    end = prefix + 4000 * 8
+    data = bytearray(end + 804)
+    endian = ">" if compressed else "<"
+    struct.pack_into(endian + "I", data, prefix - 4, 4000)
+    struct.pack_into(endian + "II", data, prefix + 8, 804, end)
+    struct.pack_into(">" + "I" * 201, data, end, 804, *([800] * 200))
+    if compressed:
+        data = b"TPWM" + struct.pack("<H", len(data)) + b"".join(
+            b"\0" + data[i:i + 8] for i in range(0, len(data), 8))
+    return {"name": name, "mimeType": "application/octet-stream", "buffer": bytes(data)}
 
 
 class QuietServer(SimpleHTTPRequestHandler):
@@ -78,7 +95,7 @@ def start_game(context, address):
     page.goto(address)
     expect(page.get_by_text("Game data not found", exact=True)).to_be_visible()
     page.locator("#fileInput").set_input_files(
-        {"name": "SPAE.PA", "mimeType": "application/octet-stream", "buffer": b"fixture"}
+        original_fixture()
     )
     page.get_by_role("button", name="Start game").click()
     expect(page.locator("body")).to_have_class(re.compile(r"\bplaying\b"), timeout=15000)

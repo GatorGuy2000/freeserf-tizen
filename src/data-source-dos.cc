@@ -23,6 +23,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstring>
 #include <fstream>
 #include <memory>
 #include <sstream>
@@ -138,23 +139,36 @@ DataSourceDOS::load() {
     return false;
   }
 
-  // Check that data file is decompressed
-  try {
-    UnpackerTPWM unpacker(spae);
-    spae = unpacker.convert();
-    Log::Verbose["data"] << "Data file is compressed";
-  }  catch (...) {
-    Log::Verbose["data"] << "Data file is not compressed";
+  if (spae->get_size() < 8) return false;
+  PBuffer index;
+  if (std::memcmp(spae->get_data(), "TPWM", 4) == 0) {
+    try {
+      UnpackerTPWM unpacker(spae);
+      spae = unpacker.convert();
+      index = spae;
+    } catch (...) {
+      return false;
+    }
+  } else {
+    // Raw archives have a four-byte prefix before the entry count.
+    // Previously the failed TPWM signature check consumed that prefix.
+    index = spae->get_tail(4);
   }
 
-  // Read the number of entries in the index table.
-  // Some entries are undefined (size and offset are zero).
-  size_t entry_count = spae->pop<uint32_t>();
+  // Index offsets in a raw archive still refer to the entire original file.
+  if (index->get_size() < sizeof(uint32_t)) return false;
+  size_t entry_count = index->pop<uint32_t>();
+  constexpr size_t kLastFixupEntry = 3767;
+  if (entry_count < kLastFixupEntry ||
+      entry_count > (index->get_size() - sizeof(uint32_t)) / (2 * sizeof(uint32_t))) {
+    return false;
+  }
+  entries.clear();
   entries.push_back({0, 0});  // first entry is whole file itself, drop it
   for (size_t i = 0; i < entry_count; i++) {
     DataEntry entry;
-    entry.size = spae->pop<uint32_t>();
-    entry.offset = spae->pop<uint32_t>();
+    entry.size = index->pop<uint32_t>();
+    entry.offset = index->pop<uint32_t>();
     entries.push_back(entry);
   }
 
@@ -163,6 +177,7 @@ DataSourceDOS::load() {
   // The first uint32 is the byte length of the rest
   // of the table in big endian order.
   PBuffer anim = get_object(DATA_SERF_ANIMATION_TABLE);
+  if (!anim || anim->get_size() < sizeof(uint32_t)) return false;
   anim->set_endianess(Buffer::EndianessBig);
   size_t size = anim->get_size();
   if (size != anim->pop<uint32_t>()) {
@@ -181,11 +196,13 @@ DataSourceDOS::get_object(size_t index) {
     return nullptr;
   }
 
-  if (entries[index].offset == 0) {
+  const DataEntry &entry = entries[index];
+  if (entry.offset == 0 || entry.offset > spae->get_size() ||
+      entry.size > spae->get_size() - entry.offset) {
     return nullptr;
   }
 
-  return spae->get_subbuffer(entries[index].offset, entries[index].size);
+  return spae->get_subbuffer(entry.offset, entry.size);
 }
 
 // Perform various fixups of the data file entries
