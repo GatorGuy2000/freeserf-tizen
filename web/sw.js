@@ -107,8 +107,8 @@ self.addEventListener('install', event => event.waitUntil((async () => {
     let cache;
     await report('downloading', verified);
     try {
-        cache = await caches.open(cacheName);
-        if (!(await cacheStatus(cache))) {
+        cache = await caches.has(cacheName) ? await caches.open(cacheName) : null;
+        if (!cache || !(await cacheStatus(cache))) {
             // The original installed v0.5 launcher can activate a worker using
             // its existing message. Keep its verified shell and move network
             // recovery to the foreground to avoid install-time download failure.
@@ -116,6 +116,7 @@ self.addEventListener('install', event => event.waitUntil((async () => {
                 await report('foreground recovery available', 0);
                 return;
             }
+            cache ??= await caches.open(cacheName);
             // Serial writes mean aborted installs leave no late pending writes.
             for (const [url, file] of resources) {
                 current = file;

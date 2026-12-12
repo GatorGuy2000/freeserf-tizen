@@ -16,7 +16,7 @@ a { color: #b9deb1; }
 <h1>Serf City Test update recovery</h1>
 <p>Stay online and close other Serf City Test windows first. This checks and replaces application files. Your saves and stored original game data stay on this device.</p>
 <button id="repair" type="button">Verify and install v0.5.1</button>
-<p id="recoveryStatus" role="status">Ready to check the update.</p>
+<p id="recoveryStatus" role="status"></p>
 <p><a id="previous" hidden>Open the verified previous launcher</a></p>
 <script id="release" type="application/json">__RELEASE__</script>
 <script>
@@ -29,6 +29,7 @@ a { color: #b9deb1; }
     const button = document.getElementById('repair');
     const status = document.getElementById('recoveryStatus');
     const previous = document.getElementById('previous');
+    status.textContent = 'Target revision ' + release.revision.slice(0, 12) + '. Ready to check the update.';
     let verified = 0;
     let resource = '';
     previous.href = new URL('previous/', scope);
@@ -93,6 +94,10 @@ a { color: #b9deb1; }
             if (active.revision === release.revision && registration.active.state === 'activated') return;
             const waiting = registration.waiting;
             if (waiting?.scriptURL === targetWorker) {
+                const pending = await ask(waiting, 'recovery-revision');
+                if (pending.revision !== release.revision) {
+                    throw new Error('The server is offering a different revision. Reload this page to get its recovery instructions');
+                }
                 const result = await ask(waiting, 'apply-update', 12000);
                 if (result.blocked) throw new Error('Close the other Serf City windows and retry');
                 if (!result.applied) throw new Error('The verified worker did not activate');

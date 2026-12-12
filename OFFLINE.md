@@ -145,3 +145,27 @@ while the app was closed, the new version is already shown.
 - [ ] Turn on Airplane Mode and verify Wi-Fi and cellular are off. Close and reopen the app, start the game without selecting SPAE.PA, and load a prior settlement.
 - [ ] Restart the iPhone while still offline, then reopen the app and load the save again.
 - [ ] Continue the full offline checklist above after the correction passes.
+
+
+### Recover a v0.5 installation that cannot download its update
+
+Keep the existing Serf City Test icon. Close other staging windows and leave
+the game at its launcher while online. Tap **Check files and updates** and
+then **Install verified update**. If the older launcher opens **Serf City
+Test update recovery**, tap **Verify and install v0.5.1** and keep that
+screen open. This downloads and verifies the new release while the app is
+in the foreground. If interrupted, it offers a retry and can reopen the
+previous verified launcher. The old cache, saves and original data stay
+available in their own stores.
+
+For a stuck desktop browser, open
+[the recovery page](https://serf-city-mobile-v04-staging.bestearth130.chatgpt.site/recover/)
+in the same regular browser profile that contains your saves. Close other
+staging tabs before starting. The old worker does not intercept this
+dedicated path. On iPhone, use recovery inside the existing Home Screen
+app because opening the link in Safari may use a separate storage container.
+
+Once the new launcher opens, confirm the v0.5.1 label, a verified application
+cache and your existing save list. Resume the physical corrective checklist.
+If recovery stops, the message includes the resource and failure stage. Keep
+the installed app and all browser data in place.
