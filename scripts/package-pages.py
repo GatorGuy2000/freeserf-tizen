@@ -21,7 +21,7 @@ SOURCE_FILES = (
     "COPYING", "CMakeLists.txt", "build-wasm.ps1", "README.md",
     "HOSTING.md", "RELEASE-ACCEPTANCE.md", "MOBILE-TESTING.md",
     "scripts/package-pages.py", "scripts/draw-pwa-icons.py", "PWA.md", "OFFLINE.md",
-    "web/sw.js",
+    "web/sw.js", "web/recover.html", "web/legacy-staging-shell.json",
 )
 SOURCE_SUFFIXES = {
     "src": {".cc", ".h", ".in", ".txt"},
@@ -105,9 +105,25 @@ def main():
         target = immutable / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(args.output / name, target)
+    legacy = (json.loads(git("show", f"{commit}:web/legacy-staging-shell.json"))
+              if args.staging else None)
+    template = git("show", f"{commit}:web/recover.html").decode()
+    def recovery_page(scope, previous):
+        config = {**release, "scope": scope, "previous": previous}
+        return template.replace("__RELEASE__", json.dumps(config, separators=(",", ":")))
+
+    recovery = args.output / "recover"
+    recovery.mkdir()
+    (recovery / "index.html").write_text(recovery_page("../", False), encoding="utf-8")
     worker = git("show", f"{commit}:web/sw.js")
-    (args.output / "sw.js").write_bytes(
-        ("const RELEASE = " + json.dumps(release, separators=(",", ":")) + ";\n").encode() + worker)
+    worker_bytes = (
+        ("const RELEASE = " + json.dumps(release, separators=(",", ":")) + ";\n").encode() +
+        ("const LEGACY = " + json.dumps(legacy, separators=(",", ":")) + ";\n").encode() +
+        ("const RECOVERY_PAGE = " + json.dumps(recovery_page("./", legacy is not None)) + ";\n").encode() +
+        worker
+    )
+    (args.output / "sw.js").write_bytes(worker_bytes)
+    (args.output / "recovery-worker.js").write_bytes(worker_bytes)
     (args.output / "COPYING").write_bytes(git("show", f"{commit}:COPYING"))
     (args.output / "source-revision.txt").write_text(commit + "\n", encoding="utf-8")
     (args.output / "source.zip").write_bytes(git(

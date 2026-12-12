@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* The packager prepends the content-addressed RELEASE inventory. */
-/* global RELEASE */
+/* global RELEASE, LEGACY, RECOVERY_PAGE */
 
 const scope = self.registration.scope;
 const cachePrefix = 'serf-city-shell:' + scope;
 const cacheName = cachePrefix + RELEASE.id;
 const marker = new URL('.offline-complete', scope).href;
 const indexURL = new URL('index.html', scope).href;
-const resources = new Map(RELEASE.files.map(file => [new URL(file.path, scope).href, file]));
+const inventory = files => new Map(files.map(file => [new URL(file.path, scope).href, file]));
+const resources = inventory(RELEASE.files);
+const previousURL = new URL('previous/', scope).href;
+const previousResources = LEGACY ? inventory(LEGACY.files) : null;
 
 const diagnosticCache = 'serf-city-update:' + scope;
 const diagnosticURL = new URL('.update-status', scope).href;
@@ -64,11 +67,17 @@ async function report(stage, verified, file, error) {
     } catch {}
 }
 
-async function cacheStatus(cache) {
+async function cacheStatus(cache, files = resources) {
     if (!(await cache.match(marker))) return false;
-    const checked = await Promise.all(Array.from(resources, async ([url, file]) =>
+    const checked = await Promise.all(Array.from(files, async ([url, file]) =>
         matches(await cache.match(url), file)));
     return checked.every(Boolean);
+}
+
+async function verifiedPrevious() {
+    if (!LEGACY || !(await caches.has(cachePrefix + LEGACY.id))) return null;
+    const cache = await caches.open(cachePrefix + LEGACY.id);
+    return await cacheStatus(cache, previousResources) ? cache : null;
 }
 
 async function download(file) {
@@ -100,6 +109,13 @@ self.addEventListener('install', event => event.waitUntil((async () => {
     try {
         cache = await caches.open(cacheName);
         if (!(await cacheStatus(cache))) {
+            // The original installed v0.5 launcher can activate a worker using
+            // its existing message. Keep its verified shell and move network
+            // recovery to the foreground to avoid install-time download failure.
+            if (self.registration.active && await verifiedPrevious()) {
+                await report('foreground recovery available', 0);
+                return;
+            }
             // Serial writes mean aborted installs leave no late pending writes.
             for (const [url, file] of resources) {
                 current = file;
@@ -122,6 +138,10 @@ self.addEventListener('install', event => event.waitUntil((async () => {
 self.addEventListener('activate', event => event.waitUntil((async () => {
     // Keep the current build and the most recently completed predecessor.
     // A failed install never reaches activation. Do not touch other caches or IndexedDB.
+    if (!(await (await caches.open(cacheName)).match(marker))) {
+        await report('foreground recovery active', 0);
+        return;
+    }
     const older = [];
     for (const name of await caches.keys()) {
         if (!name.startsWith(cachePrefix) || name === cacheName) continue;
@@ -142,6 +162,30 @@ function recovery() {
 If reload fails while online, close every Serf City window and reopen it.</p>
 <p>Your private game data and saves are stored separately.</p><a href="./">Try again</a></body></html>`,
     { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+}
+
+async function previous(url) {
+    const key = url === previousURL ? indexURL : new URL(url.slice(previousURL.length), scope).href;
+    const file = previousResources?.get(key);
+    const cache = LEGACY && await caches.open(cachePrefix + LEGACY.id);
+    const saved = file && await cache.match(key);
+    if (!file || !(await matches(saved, file))) {
+        return new Response('Verified previous file unavailable.', { status: 503 });
+    }
+    if (key !== indexURL) return saved;
+    // Keep the old shell's assets separate even if another window repairs v0.5.1.
+    const html = (await saved.text()).replace('<head>', '<head><base href="' + previousURL + '">');
+    return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+}
+
+async function navigate() {
+    const cache = await caches.open(cacheName);
+    if (!(await cache.match(marker)) && await verifiedPrevious()) {
+        return new Response(RECOVERY_PAGE, {
+            headers: { 'Content-Type': 'text/html; charset=utf-8' }
+        });
+    }
+    return serve(indexURL, true);
 }
 
 async function serve(url, navigation) {
@@ -168,8 +212,10 @@ self.addEventListener('fetch', event => {
     if (request.method !== 'GET') return;
     const url = new URL(request.url);
     url.search = '';
-    if (request.mode === 'navigate' && (url.href === scope || url.href === indexURL)) {
-        event.respondWith(serve(indexURL, true));
+    if (LEGACY && url.href.startsWith(previousURL)) {
+        event.respondWith(previous(url.href));
+    } else if (request.mode === 'navigate' && (url.href === scope || url.href === indexURL)) {
+        event.respondWith(navigate());
     } else if (resources.has(url.href)) {
         event.respondWith(serve(url.href, false));
     }
@@ -178,7 +224,9 @@ self.addEventListener('fetch', event => {
 self.addEventListener('message', event => {
     const port = event.ports[0];
     if (!port || !event.source?.url.startsWith(scope)) return;
-    if (event.data === 'verify-shell') {
+    if (event.data === 'recovery-revision') {
+        port.postMessage({ revision: RELEASE.revision });
+    } else if (event.data === 'verify-shell') {
         event.waitUntil((async () => {
             try {
                 const cache = await caches.open(cacheName);
@@ -204,7 +252,9 @@ self.addEventListener('message', event => {
                     port.postMessage({ blocked: true });
                     return;
                 }
-                if (!(await cacheStatus(await caches.open(cacheName)))) throw new Error('Update incomplete');
+                if (!(await cacheStatus(await caches.open(cacheName))) && !(await verifiedPrevious())) {
+                    throw new Error('Update incomplete');
+                }
                 await self.skipWaiting();
                 port.postMessage({ applied: true });
             } catch {

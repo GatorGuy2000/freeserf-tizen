@@ -1,0 +1,85 @@
+{
+  "id": "5e07fae77d20570dce1aad985d0c317fc8a35114ab4efe0f4cbcdf55c1215533",
+  "files": [
+    {
+      "path": "index.html",
+      "size": 14745,
+      "hash": "ce90919b58bdd566ad129ae7a3cb6d69b70a5d9ee6c0be5d1acad090fab1d054"
+    },
+    {
+      "path": "FreeSerf.js",
+      "size": 190505,
+      "hash": "e3f780ffdf73441d740e258c2d96f21b6f3fcfc921bbc3174919a2a3c08460c4"
+    },
+    {
+      "path": "FreeSerf.wasm",
+      "size": 3966006,
+      "hash": "97177fc8d68e917ee0f61effab5818577224a0ca6f30954804ec0e49b22664e7"
+    },
+    {
+      "path": "launcher.js",
+      "size": 12782,
+      "hash": "9285247df145c582d9714e53e2de3c76315ca0c74021b8f7840475631ef1c688"
+    },
+    {
+      "path": "mobile-controls.js",
+      "size": 12306,
+      "hash": "370e20abc3b58e5ba75766abc913fd103230b91317dff1e260fce3f25efb2725"
+    },
+    {
+      "path": "mobile.css",
+      "size": 5696,
+      "hash": "0f29537b5e26b923988359b5ccc5f6b1bcad5bb6d76ad7721bd3778e8f0132a7"
+    },
+    {
+      "path": "save-manager.js",
+      "size": 12080,
+      "hash": "228da38baf092882c7ad74eadf30941520c2811dbc5f30689b9fa21b6ad658b3"
+    },
+    {
+      "path": "pwa.js",
+      "size": 564,
+      "hash": "4a82f9b3e218ccd1aee8111695951b56913deb7a8086f173c2256cf2fbf04653"
+    },
+    {
+      "path": "manifest.webmanifest",
+      "size": 767,
+      "hash": "33bb303847c97c6f10c0e89f50a864c6380c2f460b30be82bc7fec5a893a1897"
+    },
+    {
+      "path": "offline.js",
+      "size": 8519,
+      "hash": "adc176e16ffc58bd1c6b02222fcf515697dfe7adcae8b2e6623e644513765b2f"
+    },
+    {
+      "path": "private-data.js",
+      "size": 4864,
+      "hash": "b7053759a7f91c475aa6988f52a3b18efaef1d8b65f9d84114b2b5de1d5cc284"
+    },
+    {
+      "path": "icons/apple-touch.png",
+      "size": 770,
+      "hash": "07fc06346c1288da4ea344c9102b5677004f6dc4d80d5193cb11402c06ff91b6"
+    },
+    {
+      "path": "icons/favicon.png",
+      "size": 247,
+      "hash": "0e066d0376ace9aa7e4599e8951de5b2c5eced6dfd80c70ff2a58aa21c367296"
+    },
+    {
+      "path": "icons/icon-192.png",
+      "size": 847,
+      "hash": "eb40087f3e958b26c0821ce130858c40e760d297695e33ec107bf669f66c2194"
+    },
+    {
+      "path": "icons/icon-512.png",
+      "size": 4746,
+      "hash": "d2e175d75704d3fdf36aea1b89e7283223921a1e3160b101af1c7bacb8fe64e1"
+    },
+    {
+      "path": "icons/maskable-512.png",
+      "size": 4812,
+      "hash": "dbafa024a2d5584ab40a83a1f3a20f77efd86314cc6646bea85fe04d92696d1d"
+    }
+  ]
+}
