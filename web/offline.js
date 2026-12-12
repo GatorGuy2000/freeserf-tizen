@@ -3,7 +3,8 @@
 async function createReleaseEngine(options) {
     const integrity = document.querySelector('meta[name="wasm-integrity"]')?.content;
     if (!integrity) return FreeSerf(options);
-    const response = await fetch('FreeSerf.wasm', { integrity });
+    const assets = document.querySelector('meta[name="application-assets"]')?.content ?? '';
+    const response = await fetch(assets + 'FreeSerf.wasm', { integrity });
     if (!response.ok) throw new Error('The application engine is unavailable.');
     const module = await WebAssembly.compile(await response.arrayBuffer());
     return FreeSerf({

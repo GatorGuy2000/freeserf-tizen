@@ -61,7 +61,10 @@ def variant(directory):
     spec = json.loads(worker.removeprefix("const RELEASE = ").removesuffix(";"))
     for entry in spec["files"]:
         files[entry["path"]] = (directory / entry["path"]).read_bytes()
-    html = files["index.html"].decode().replace("FreeSerf · v0.5.1", "FreeSerf · v0.5.1 update")
+    test_assets = "releases/synthetic-update/"
+    html = files["index.html"].decode().replace(spec["assetRoot"], test_assets)
+    html = html.replace("FreeSerf · v0.5.1", "FreeSerf · v0.5.1 update")
+    spec["assetRoot"] = test_assets
     for name, append in (("FreeSerf.js", b"\n// Test update\n"),
                          ("FreeSerf.wasm", b"\x00\x02\x01B")):
         original = files[name]
@@ -74,7 +77,7 @@ def variant(directory):
         entry["size"] = len(asset)
     spec["id"] = hashlib.sha256(json.dumps(spec["files"]).encode()).hexdigest()
     files["sw.js"] = ("const RELEASE = " + json.dumps(spec) + ";\n" + code).encode()
-    return files, spec["id"]
+    return files, spec["assetRoot"]
 
 
 def prepare_context(play, profile, offline=False):
@@ -118,7 +121,7 @@ def assert_stored(page, fixture):
 
 
 def run(play, profile, server, app, address):
-    replacement, replacement_id = variant(app)
+    replacement, replacement_assets = variant(app)
     original = {name: (app / name).read_bytes() for name in replacement}
     context = prepare_context(play, profile)
     page = context.new_page()
@@ -215,7 +218,7 @@ def run(play, profile, server, app, address):
     print("Offline browser restart, eviction recovery and private-data reimport passed.", flush=True)
 
     # Serve an update with one incorrect asset, then interrupt its Wasm download.
-    immutable = app / "releases" / replacement_id
+    immutable = app / replacement_assets
     for name, value in replacement.items():
         if name != "sw.js":
             target = immutable / name

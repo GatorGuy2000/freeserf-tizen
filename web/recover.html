@@ -23,7 +23,7 @@ a { color: #b9deb1; }
 (() => {
     const release = JSON.parse(document.getElementById('release').textContent);
     const scope = new URL(release.scope, location.href);
-    const bundle = new URL('releases/' + release.id + '/', scope);
+    const bundle = new URL(release.assetRoot, scope);
     const targetWorker = new URL('recovery-worker.js', scope).href;
     const marker = new URL('.offline-complete', scope).href;
     const button = document.getElementById('repair');
@@ -43,7 +43,8 @@ a { color: #b9deb1; }
             status.textContent = 'Release ' + release.revision.slice(0, 12) + ' · ' +
                 verified + '/' + release.files.length + ' checked · ' + resource;
             const url = new URL(file.path === 'index.html' ? '' : file.path, bundle);
-            const response = await fetch(url, { cache: 'no-store', redirect: 'manual' });
+            const response = await fetch(url, { cache: 'no-store', redirect: 'manual',
+                headers: { 'X-Serf-Recovery': '1' } });
             if (response.type === 'opaqueredirect') throw new Error('Unexpected redirect');
             if (!response.ok) throw new Error('HTTP ' + response.status);
             const type = response.headers.get('Content-Type');

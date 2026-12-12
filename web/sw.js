@@ -9,6 +9,7 @@ const marker = new URL('.offline-complete', scope).href;
 const indexURL = new URL('index.html', scope).href;
 const inventory = files => new Map(files.map(file => [new URL(file.path, scope).href, file]));
 const resources = inventory(RELEASE.files);
+const assetBase = new URL(RELEASE.assetRoot, scope).href;
 const previousURL = new URL('previous/', scope).href;
 const previousResources = LEGACY ? inventory(LEGACY.files) : null;
 
@@ -83,8 +84,7 @@ async function verifiedPrevious() {
 async function download(file) {
     // Directory URLs avoid the static host's index.html redirect. Each
     // resource is namespaced by its inventory, independently of edge caches.
-    const base = new URL('releases/' + RELEASE.id + '/', scope);
-    const url = new URL(file.path === 'index.html' ? '' : file.path, base);
+    const url = new URL(file.path === 'index.html' ? '' : file.path, assetBase);
     let response;
     try {
         response = await fetch(url, { cache: 'no-store', redirect: 'manual' });
@@ -210,13 +210,16 @@ async function serve(url, navigation) {
 
 self.addEventListener('fetch', event => {
     const { request } = event;
-    if (request.method !== 'GET') return;
+    if (request.method !== 'GET' || request.headers.has('X-Serf-Recovery')) return;
     const url = new URL(request.url);
     url.search = '';
     if (LEGACY && url.href.startsWith(previousURL)) {
         event.respondWith(previous(url.href));
     } else if (request.mode === 'navigate' && (url.href === scope || url.href === indexURL)) {
         event.respondWith(navigate());
+    } else if (url.href.startsWith(assetBase)) {
+        const canonical = new URL(url.href.slice(assetBase.length), scope).href;
+        if (resources.has(canonical)) event.respondWith(serve(canonical, false));
     } else if (resources.has(url.href)) {
         event.respondWith(serve(url.href, false));
     }

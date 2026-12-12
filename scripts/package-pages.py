@@ -57,6 +57,7 @@ def main():
     commit = git("rev-parse", "--verify", "--end-of-options", args.revision + "^{commit}").decode().strip()
     args.output.mkdir(parents=True)
     inventory = []
+    asset_root = "releases/" + commit + ("-staging/" if args.staging else "/")
     def integrity(name):
         digest = hashlib.sha256(git("show", f"{commit}:web/{name}")).digest()
         return b"sha256-" + base64.b64encode(digest)
@@ -74,10 +75,15 @@ def main():
                                 b'    <meta name="wasm-integrity" content="' +
                                 integrity("FreeSerf.wasm") + b'">\n' +
                                 b'    <meta name="application-revision" content="' +
-                                commit.encode() + b'">\n</head>', 1)
+                                commit.encode() + b'">\n' +
+                                b'    <meta name="application-assets" content="' +
+                                asset_root.encode() + b'">\n</head>', 1)
             for script in (name for name in WEB_FILES if name.endswith(".js")):
                 source = b'src="' + script.encode() + b'"'
-                data = data.replace(source, source + b' integrity="' + integrity(script) + b'"', 1)
+                versioned = b'src="' + asset_root.encode() + script.encode() + b'"'
+                data = data.replace(source, versioned + b' integrity="' + integrity(script) + b'"', 1)
+            data = data.replace(b'href="mobile.css"',
+                                b'href="' + asset_root.encode() + b'mobile.css"', 1)
             if args.staging:
                 data = data.replace(b"<title>Serf City Mobile</title>",
                                     b"<title>Serf City Mobile v0.5.1 Staging</title>")
@@ -97,10 +103,10 @@ def main():
                           "hash": hashlib.sha256(data).hexdigest()})
     inventory_json = json.dumps(inventory, separators=(",", ":"))
     release = {"id": hashlib.sha256(inventory_json.encode()).hexdigest(),
-               "revision": commit, "files": inventory}
+               "revision": commit, "assetRoot": asset_root, "files": inventory}
     # An installing worker must not depend on mutable deployment aliases.
     # Use ordinary paths since hosting proxies can block cache-busting queries.
-    immutable = args.output / "releases" / release["id"]
+    immutable = args.output / asset_root
     for name in WEB_FILES:
         target = immutable / name
         target.parent.mkdir(parents=True, exist_ok=True)
